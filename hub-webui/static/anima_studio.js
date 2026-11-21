@@ -13,6 +13,7 @@
   let productionPose=null,piecePose=null,pieceDraft=null;
   let calibrationDraft=null,calibrationStyleEpoch=0,calibrationStyleSaving=false;
   let projectCreating=false;
+  let historyCursor=null,historyTotal=0,historyEpoch=0;
   let pieceTrialStyle=null,pieceStyleSnapshot=null,pieceLoras=null,elementStylesBrowser=null,elementTrialToken='',elementTrialEpoch=0;
   const pieceProfiles=globalThis.AnimaPieces;
   const workspace=globalThis.AnimaWorkspace;
@@ -39,7 +40,7 @@
     if (!response.ok) {
       let detail = data?.detail ?? data?.error ?? data ?? `Error ${response.status}`;
       if (typeof detail !== 'string') detail = JSON.stringify(detail);
-      throw new Error(detail);
+      const error=new Error(detail);error.status=response.status;throw error;
     }
     return data;
   }
@@ -412,15 +413,20 @@
   }
   function renderAll() { renderProjects(); renderStyles(); renderCatalog(); renderPieces(); renderGalleries(); }
   async function reload() {
-    const data=await api('/bootstrap');
+    const epoch=++historyEpoch;
+    let preferred=state.projectId;try{preferred ||= localStorage.getItem('anima-studio-project')||'';}catch{}
+    const data=await api(`/bootstrap?history_limit=60&project_id=${encodeURIComponent(preferred)}`);
+    if(epoch!==historyEpoch)return;
     for (const kind of ['generations','projects','styles','pieces','recipes']) state[kind]=availableRecords(kind,data[kind]);
+    if(data.history_page)state.projectId=data.history_page.project_id||'';
     if (data.catalog) state.catalog=data.catalog;
     storagePending=!!data.storage_cleanup?.cleanup_pending;
     if (!state.projects.some(p=>p.id===state.projectId)) {
       let remembered=''; try { remembered=localStorage.getItem('anima-studio-project')||''; } catch {}
       state.projectId=state.projects.find(p=>p.id===remembered)?.id || state.projects[0]?.id || '';
     }
-    updateStatus(data.status || {}); renderAll();
+    historyCursor=data.history_page?.next_cursor||null;historyTotal=data.history_page?.total??state.generations.length;
+    updateStatus(data.status || {}); renderAll();renderHistoryPaging();
     if(data.catalog_error)notice(data.catalog_error,true);
     if(data.storage_cleanup?.errors?.length&&!data.storage_cleanup.deferred)notice(`Limpieza pendiente: ${data.storage_cleanup.errors.join(' ')}`,true);
   }
@@ -545,10 +551,19 @@
     sendSessionClose(closingId);
     updateGenerationAvailability();
   }
-  async function refreshGenerations() {
-    const projectId=state.projectId,items=await api(`/generations?project_id=${encodeURIComponent(projectId)}`);
-    if(state.projectId!==projectId)return;
-    state.generations=availableRecords('generations',items);renderGalleries();
+  function renderHistoryPaging() {
+    $('load-more-history').hidden=!historyCursor;
+    $('history-page-count').textContent=`${projectGenerations().length} de ${historyTotal} imágenes cargadas. Los filtros se aplican a las imágenes cargadas.`;
+  }
+  async function refreshGenerations(append=false) {
+    const projectId=state.projectId,epoch=++historyEpoch,cursor=append===true?historyCursor:null;
+    if(!projectId)return;
+    const page=await api(`/generations?project_id=${encodeURIComponent(projectId)}&limit=60${cursor?`&cursor=${encodeURIComponent(cursor)}`:''}`);
+    if(state.projectId!==projectId||epoch!==historyEpoch)return;
+    const items=availableRecords('generations',page);
+    state.generations=cursor?[...new Map([...state.generations,...items].map(item=>[item.id,item])).values()]:items;
+    historyCursor=page.next_cursor||null;historyTotal=page.total??items.length;
+    renderGalleries();renderHistoryPaging();
   }
   function addLora(file='',strength=1) {
     const row=document.createElement('div'); row.className='lora-row';
@@ -752,9 +767,19 @@
     } finally { state.activeJob=null;session.generationPending=false;updateGenerationAvailability();$('interrupt-job').disabled=true; }
   }
   async function pollJob(id,payload) {
+    let failures=0;
     while(state.activeJob===id) {
       let job;
-      try {job=await api(`/jobs/${encodeURIComponent(id)}`);} catch(error) {$('job-phase').textContent='No se pudo consultar el trabajo';throw error;}
+      try {job=await api(`/jobs/${encodeURIComponent(id)}`,'GET',undefined,{signal:AbortSignal.timeout(15000)});failures=0;}
+      catch(error) {
+        if(error.status>=400&&error.status<500&&![408,429].includes(error.status)) {
+          $('job-phase').textContent='Seguimiento no disponible';
+          throw new Error(`${error.message}. No se pudo confirmar el resultado; actualiza la biblioteca antes de volver a generar.`);
+        }
+        $('job-phase').textContent='Conexión interrumpida; reintentando consultar el trabajo…';
+        await new Promise(resolve=>setTimeout(resolve,Math.min(1000*2**Math.min(failures++,4),10000)));
+        continue;
+      }
       const progress=job.progress;
       const percent=typeof progress==='object'&&progress ? 100*Number(progress.value||0)/Math.max(Number(progress.max||1),1) : Number(progress||0)*(Number(progress)>0&&Number(progress)<=1?100:1);
       $('job-progress').value=Math.max(0,Math.min(100,percent)); $('job-phase').textContent=job.phase||job.message||job.status;
@@ -1017,7 +1042,7 @@
   }
   function addFormat(format={}) {
     const row=document.createElement('div');row.className='format-row';row.dataset.id=format.id||'';
-    row.innerHTML=`<label>Nombre<input data-field="name" required value="${esc(format.name||'')}" placeholder="Ej. Retrato"></label><label>Ancho<input data-field="width" type="number" min="256" max="4096" step="16" value="${format.width||1024}" required></label><label>Alto<input data-field="height" type="number" min="256" max="4096" step="16" value="${format.height||1024}" required></label><label class="check" title="Transparencia requerida"><input data-field="alpha" type="checkbox" ${format.alpha?'checked':''}>Alfa</label><button type="button" class="subtle" aria-label="Quitar formato">✕</button>`;
+    row.innerHTML=`<label>Nombre<input data-field="name" required value="${esc(format.name||'')}" placeholder="Ej. Retrato"></label><label>Ancho<input data-field="width" type="number" min="128" max="2048" step="16" value="${format.width||1024}" required></label><label>Alto<input data-field="height" type="number" min="128" max="2048" step="16" value="${format.height||1024}" required></label><label class="check" title="Transparencia requerida"><input data-field="alpha" type="checkbox" ${format.alpha?'checked':''}>Alfa</label><button type="button" class="subtle" aria-label="Quitar formato">✕</button>`;
     row.querySelector('button').onclick=()=>row.remove();$('format-editor').append(row);
   }
   function projectDefaults() {
@@ -1051,6 +1076,7 @@
     event.preventDefault();const old=state.projects.find(p=>p.id===$('project-id').value)||{};
     const formats=[...$('format-editor').children].map((row,index)=>({id:row.dataset.id||`format-${index+1}-${crypto.randomUUID().slice(0,8)}`,name:row.querySelector('[data-field="name"]').value.trim(),width:Number(row.querySelector('[data-field="width"]').value),height:Number(row.querySelector('[data-field="height"]').value),alpha:row.querySelector('[data-field="alpha"]').checked}));
     if(!formats.length)throw new Error('Añade al menos un formato al proyecto.');
+    for(const format of formats)if(![format.width,format.height].every(n=>Number.isInteger(n)&&n>=128&&n<=2048&&n%16===0)||format.width*format.height>3145728)throw new Error('Usa dimensiones múltiplo de 16, de 128 a 2048 y hasta 3 megapíxeles.');
     const saved=await api('/projects','POST',{...old,id:$('project-id').value||undefined,name:$('project-name').value.trim(),categories:$('project-categories').value.split(',').map(c=>c.trim()).filter(Boolean),formats,retention_days:Number($('project-retention').value),naming:$('project-naming').value.trim()});
     const switching=state.projectId!==saved.id;state.projectId=saved.id;if(switching)resetWorkspace();$('project-dialog').close();await reload();notice(`Proyecto «${saved.name}» guardado.`);
   }
@@ -1177,6 +1203,7 @@
     $('export-project').onclick=action(async()=>{const id=$('project-id').value;if(id)downloadJson(await api(`/projects/${encodeURIComponent(id)}/export`),`${currentProject()?.name||'proyecto'}-perfil.json`);});
     $('import-project').onchange=action(async()=>{const file=$('import-project').files[0];if(!file)return;let profile;try{profile=JSON.parse(await file.text());}catch{throw new Error('El archivo de perfil no contiene JSON válido.');}const result=await api('/projects/import','POST',profile);state.projectId=result.id;resetWorkspace();$('project-dialog').close();await reload();notice('Perfil importado.');});
     $('refresh').onclick=action(reload);$('refresh-gallery').onclick=action(refreshGenerations);$('refresh-catalog').onclick=action(async()=>{state.catalog=await api('/catalog?refresh=true');renderCatalog();notice('Catálogo actualizado.');});
+    $('load-more-history').onclick=action(async()=>{const button=$('load-more-history');button.disabled=true;try{await refreshGenerations(true);}finally{button.disabled=false;}});
     $('retry-backend').onclick=action(openSession);
     $('interrupt-job').onclick=action(async()=>{await api('/interrupt','POST',{session_id:session.id});$('interrupt-job').disabled=true;$('job-phase').textContent='Interrupción solicitada; esperando al backend…';});
     $('style-search').oninput=renderStyles;

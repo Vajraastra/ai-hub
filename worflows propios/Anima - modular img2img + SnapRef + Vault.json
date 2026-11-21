@@ -1,0 +1,2551 @@
+{
+  "last_node_id": 52,
+  "last_link_id": 54,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "UNETLoader",
+      "title": "Anima Base · compartido",
+      "pos": [
+        44,
+        3124
+      ],
+      "size": [
+        310,
+        102
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            1
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "UNETLoader"
+      },
+      "widgets_values": [
+        "anima\\anima-base-v1.0.safetensors",
+        "default"
+      ]
+    },
+    {
+      "id": 2,
+      "type": "CLIPLoader",
+      "title": "Qwen3 · compartido",
+      "pos": [
+        379,
+        3124
+      ],
+      "size": [
+        307,
+        126
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "CLIP",
+          "type": "CLIP",
+          "links": [
+            4,
+            5,
+            9,
+            50
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "CLIPLoader"
+      },
+      "widgets_values": [
+        "anima\\qwen_3_06b_base.safetensors",
+        "stable_diffusion",
+        "default"
+      ]
+    },
+    {
+      "id": 3,
+      "type": "VAELoader",
+      "title": "VAE · compartido",
+      "pos": [
+        44,
+        3273
+      ],
+      "size": [
+        310,
+        85
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "VAE",
+          "type": "VAE",
+          "links": [
+            7,
+            10,
+            24,
+            39,
+            47
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VAELoader"
+      },
+      "widgets_values": [
+        "qwen_image_vae.safetensors"
+      ]
+    },
+    {
+      "id": 13,
+      "type": "AIHubVaultLoraStack",
+      "title": "Model Vault · pila de LoRAs",
+      "pos": [
+        44,
+        3405
+      ],
+      "size": [
+        642,
+        445
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 1
+        },
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "links": [
+            29,
+            33,
+            42
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "links": [],
+          "slot_index": 1
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "AIHubVaultLoraStack"
+      },
+      "widgets_values": [
+        "{\"version\": 1, \"loras\": [{\"hash\": \"11a2ed66a9892f5562df8d18f598a1d9735b7ef07d03b49867ff96f15d0a41ec\", \"backend_file\": \"Anima\\\\style\\\\hotvrstyle.safetensors\", \"name\": \"Hotvr Style\", \"base_model\": \"Anima\", \"triggers\": \"@hotvrstyle\", \"thumbnail_url\": \"/aihub-vault/models/11a2ed66a9892f5562df8d18f598a1d9735b7ef07d03b49867ff96f15d0a41ec/thumbnail\", \"enabled\": true, \"strength_model\": 0.6}]}"
+      ]
+    },
+    {
+      "id": 5,
+      "type": "CLIPTextEncode",
+      "title": "Prompt · escena, personaje y estilo",
+      "pos": [
+        498,
+        90
+      ],
+      "size": [
+        452,
+        238
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 4
+        }
+      ],
+      "outputs": [
+        {
+          "name": "CONDITIONING",
+          "type": "CONDITIONING",
+          "links": [
+            21
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "CLIPTextEncode"
+      },
+      "widgets_values": [
+        "masterpiece, best quality, score_7, safe, 1girl, solo, adult woman, fully clothed, full body, wavy red hair, green eyes, cream bib apron over a blue high-collar zip-up jacket, dark blue trousers, beige flat shoes, light gray background, simple background, @hotvrstyle"
+      ]
+    },
+    {
+      "id": 6,
+      "type": "CLIPTextEncode",
+      "title": "Prompt negativo",
+      "pos": [
+        498,
+        374
+      ],
+      "size": [
+        452,
+        109
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 5
+        }
+      ],
+      "outputs": [
+        {
+          "name": "CONDITIONING",
+          "type": "CONDITIONING",
+          "links": [
+            22,
+            44
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "CLIPTextEncode"
+      },
+      "widgets_values": [
+        "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration, nude, nsfw"
+      ]
+    },
+    {
+      "id": 28,
+      "type": "EmptySD3LatentImage",
+      "title": "Tamaño · texto a imagen",
+      "pos": [
+        498,
+        603
+      ],
+      "size": [
+        452,
+        113
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            28
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "EmptySD3LatentImage"
+      },
+      "widgets_values": [
+        832,
+        1248,
+        1
+      ]
+    },
+    {
+      "id": 29,
+      "type": "Note",
+      "title": "Tamaño según la ruta",
+      "pos": [
+        498,
+        762
+      ],
+      "size": [
+        452,
+        88
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "Note"
+      },
+      "widgets_values": [
+        "Usa estas medidas en Texto → imagen. En img2img o SnapRef, el tamaño se ajusta en 04."
+      ]
+    },
+    {
+      "id": 4,
+      "type": "PixaromaPaint",
+      "title": "Imagen inicial · abrir editor",
+      "pos": [
+        44,
+        1050
+      ],
+      "size": [
+        382,
+        390
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 2,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            2
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "width",
+          "type": "INT",
+          "links": [],
+          "slot_index": 1
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "links": [],
+          "slot_index": 2
+        }
+      ],
+      "properties": {
+        "cnr_id": "ComfyUI-Pixaroma",
+        "ver": "1f10111af8e64efc8c66e67a2fa81a14c60217a3",
+        "Node name for S&R": "PixaromaPaint"
+      },
+      "widgets_values": [
+        null,
+        {
+          "paint_json": "{\"doc_w\":512,\"doc_h\":768,\"background_color\":\"#ffffff\",\"project_id\":\"aihub_anima_img2img_20261118_main_20261120\",\"layers\":[{\"id\":\"aihub_anima_img2img_20261118_main_20261120_image\",\"name\":\"Referencia editable\",\"visible\":true,\"locked\":false,\"opacity\":100,\"blend_mode\":\"source-over\",\"source_kind\":\"image\",\"transform\":{\"x\":0,\"y\":0,\"scaleX\":1,\"scaleY\":1,\"rotation\":0,\"flipX\":false,\"flipY\":false,\"pivotOffX\":0,\"pivotOffY\":0},\"src\":\"pixaroma/layer_aihub_anima_img2img_20261118_main_20261120_image.png\"}],\"composite_path\":\"pixaroma/paint_composite_aihub_anima_img2img_20261118_main_20261120.png\",\"session_ver\":3.0,\"require_saved_composite\":true}"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "type": "AIHubAnimaImg2ImgSize",
+      "title": "Tamaño · img2img",
+      "pos": [
+        44,
+        1488
+      ],
+      "size": [
+        382,
+        154
+      ],
+      "flags": {},
+      "order": 9,
+      "mode": 2,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 2
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            6
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "AIHubAnimaImg2ImgSize"
+      },
+      "widgets_values": [
+        "Proporcional (~1 MP)",
+        832,
+        1248
+      ]
+    },
+    {
+      "id": 15,
+      "type": "VAEEncode",
+      "title": "IMG2IMG · partir del dibujo",
+      "pos": [
+        1128,
+        3684
+      ],
+      "size": [
+        346,
+        88
+      ],
+      "flags": {},
+      "order": 10,
+      "mode": 2,
+      "inputs": [
+        {
+          "name": "pixels",
+          "type": "IMAGE",
+          "link": 6
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            16
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VAEEncode"
+      },
+      "widgets_values": []
+    },
+    {
+      "id": 25,
+      "type": "PixaromaPaint",
+      "title": "Referencia 1 · principal",
+      "pos": [
+        498,
+        1050
+      ],
+      "size": [
+        308,
+        386
+      ],
+      "flags": {},
+      "order": 11,
+      "mode": 2,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            11
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "width",
+          "type": "INT",
+          "links": [],
+          "slot_index": 1
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "links": [],
+          "slot_index": 2
+        }
+      ],
+      "properties": {
+        "cnr_id": "ComfyUI-Pixaroma",
+        "ver": "1f10111af8e64efc8c66e67a2fa81a14c60217a3",
+        "Node name for S&R": "PixaromaPaint"
+      },
+      "widgets_values": [
+        null,
+        {
+          "paint_json": "{\"doc_w\":512,\"doc_h\":768,\"background_color\":\"#ffffff\",\"project_id\":\"aihub_anima_snapref1_20261118_main_20261120\",\"layers\":[{\"id\":\"aihub_anima_snapref1_20261118_main_20261120_image\",\"name\":\"Referencia editable\",\"visible\":true,\"locked\":false,\"opacity\":100,\"blend_mode\":\"source-over\",\"source_kind\":\"image\",\"transform\":{\"x\":0,\"y\":0,\"scaleX\":1,\"scaleY\":1,\"rotation\":0,\"flipX\":false,\"flipY\":false,\"pivotOffX\":0,\"pivotOffY\":0},\"src\":\"pixaroma/layer_aihub_anima_snapref1_20261118_main_20261120_image.png\"}],\"composite_path\":\"pixaroma/paint_composite_aihub_anima_snapref1_20261118_main_20261120.png\",\"session_ver\":3.0,\"require_saved_composite\":true}"
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "type": "PixaromaPaint",
+      "title": "Referencia 2 · opcional",
+      "pos": [
+        832,
+        1050
+      ],
+      "size": [
+        308,
+        386
+      ],
+      "flags": {},
+      "order": 12,
+      "mode": 2,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            26
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "width",
+          "type": "INT",
+          "links": [],
+          "slot_index": 1
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "links": [],
+          "slot_index": 2
+        }
+      ],
+      "properties": {
+        "cnr_id": "ComfyUI-Pixaroma",
+        "ver": "1f10111af8e64efc8c66e67a2fa81a14c60217a3",
+        "Node name for S&R": "PixaromaPaint"
+      },
+      "widgets_values": [
+        null,
+        {
+          "paint_json": "{\"doc_w\":512,\"doc_h\":768,\"background_color\":\"#ffffff\",\"project_id\":\"aihub_anima_snapref2_20261118_main_20261120\",\"layers\":[{\"id\":\"aihub_anima_snapref2_20261118_main_20261120_image\",\"name\":\"Referencia editable\",\"visible\":true,\"locked\":false,\"opacity\":100,\"blend_mode\":\"source-over\",\"source_kind\":\"image\",\"transform\":{\"x\":0,\"y\":0,\"scaleX\":1,\"scaleY\":1,\"rotation\":0,\"flipX\":false,\"flipY\":false,\"pivotOffX\":0,\"pivotOffY\":0},\"src\":\"pixaroma/layer_aihub_anima_snapref2_20261118_main_20261120_image.png\"}],\"composite_path\":\"pixaroma/paint_composite_aihub_anima_snapref2_20261118_main_20261120.png\",\"session_ver\":3.0,\"require_saved_composite\":true}"
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "type": "PixaromaPaint",
+      "title": "Referencia 3 · opcional",
+      "pos": [
+        1166,
+        1050
+      ],
+      "size": [
+        308,
+        386
+      ],
+      "flags": {},
+      "order": 13,
+      "mode": 2,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            27
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "width",
+          "type": "INT",
+          "links": [],
+          "slot_index": 1
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "links": [],
+          "slot_index": 2
+        }
+      ],
+      "properties": {
+        "cnr_id": "ComfyUI-Pixaroma",
+        "ver": "1f10111af8e64efc8c66e67a2fa81a14c60217a3",
+        "Node name for S&R": "PixaromaPaint"
+      },
+      "widgets_values": [
+        null,
+        {
+          "paint_json": "{\"doc_w\":512,\"doc_h\":768,\"background_color\":\"#ffffff\",\"project_id\":\"aihub_anima_snapref3_20261118_main_20261120\",\"layers\":[{\"id\":\"aihub_anima_snapref3_20261118_main_20261120_image\",\"name\":\"Referencia editable\",\"visible\":true,\"locked\":false,\"opacity\":100,\"blend_mode\":\"source-over\",\"source_kind\":\"image\",\"transform\":{\"x\":0,\"y\":0,\"scaleX\":1,\"scaleY\":1,\"rotation\":0,\"flipX\":false,\"flipY\":false,\"pivotOffX\":0,\"pivotOffY\":0},\"src\":\"pixaroma/layer_aihub_anima_snapref3_20261118_main_20261120_image.png\"}],\"composite_path\":\"pixaroma/paint_composite_aihub_anima_snapref3_20261118_main_20261120.png\",\"session_ver\":3.0,\"require_saved_composite\":true}"
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "type": "SnapRef",
+      "title": "SnapRef · pesos y fidelidad",
+      "pos": [
+        498,
+        1482
+      ],
+      "size": [
+        308,
+        481
+      ],
+      "flags": {},
+      "order": 14,
+      "mode": 2,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 8
+        },
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 9
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 10
+        },
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 11
+        },
+        {
+          "name": "image_2",
+          "type": "IMAGE",
+          "link": 26
+        },
+        {
+          "name": "image_3",
+          "type": "IMAGE",
+          "link": 27
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            15
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "SnapRef"
+      },
+      "widgets_values": [
+        "snapref_v2a.safetensors",
+        "char",
+        false,
+        1.0,
+        0.0,
+        "",
+        false,
+        4.5,
+        "apg",
+        1.0,
+        false,
+        "separate",
+        1.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    {
+      "id": 18,
+      "type": "EmptySD3LatentImage",
+      "title": "Tamaño · solo SnapRef",
+      "pos": [
+        850,
+        1705
+      ],
+      "size": [
+        624,
+        147
+      ],
+      "flags": {},
+      "order": 15,
+      "mode": 2,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            17
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "EmptySD3LatentImage"
+      },
+      "widgets_values": [
+        832,
+        1248,
+        1
+      ]
+    },
+    {
+      "id": 19,
+      "type": "AIHubAnimaMode",
+      "title": "Elegir ruta de generación",
+      "pos": [
+        44,
+        226
+      ],
+      "size": [
+        382,
+        250
+      ],
+      "flags": {},
+      "order": 16,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model_base",
+          "type": "MODEL",
+          "link": 14
+        },
+        {
+          "name": "model_reference",
+          "type": "MODEL",
+          "link": 15
+        },
+        {
+          "name": "latent_img2img",
+          "type": "LATENT",
+          "link": 16
+        },
+        {
+          "name": "latent_reference",
+          "type": "LATENT",
+          "link": 17
+        },
+        {
+          "name": "txt2img_latent",
+          "type": "LATENT",
+          "link": 28
+        }
+      ],
+      "outputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "links": [
+            18
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "latent",
+          "type": "LATENT",
+          "links": [
+            19
+          ],
+          "slot_index": 1
+        },
+        {
+          "name": "denoise",
+          "type": "FLOAT",
+          "links": [
+            20
+          ],
+          "slot_index": 2
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "AIHubAnimaMode",
+        "aihub_allowed_modes": [
+          "txt2img",
+          "img2img",
+          "SnapRef",
+          "img2img + SnapRef"
+        ],
+        "aihub_route_nodes": {
+          "txt2img": [
+            28
+          ],
+          "img2img": [
+            4,
+            14,
+            15
+          ],
+          "SnapRef": [
+            16,
+            25,
+            26,
+            27
+          ],
+          "snapref_latent": [
+            18
+          ]
+        },
+        "aihub_options_node": 37,
+        "aihub_guided": true
+      },
+      "widgets_values": [
+        "txt2img",
+        0.3
+      ]
+    },
+    {
+      "id": 9,
+      "type": "KSampler",
+      "title": "Generación · semilla, pasos y CFG",
+      "pos": [
+        757,
+        3124
+      ],
+      "size": [
+        717,
+        293
+      ],
+      "flags": {},
+      "order": 17,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 18
+        },
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": 21
+        },
+        {
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": 22
+        },
+        {
+          "name": "latent_image",
+          "type": "LATENT",
+          "link": 19
+        },
+        {
+          "name": "denoise",
+          "type": "FLOAT",
+          "link": 20,
+          "widget": {
+            "name": "denoise"
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            23
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "KSampler"
+      },
+      "widgets_values": [
+        20261029,
+        "fixed",
+        28,
+        4.5,
+        "euler",
+        "simple",
+        0.3
+      ]
+    },
+    {
+      "id": 10,
+      "type": "VAEDecode",
+      "title": "Decodificar · compartido",
+      "pos": [
+        757,
+        3684
+      ],
+      "size": [
+        346,
+        88
+      ],
+      "flags": {},
+      "order": 18,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "samples",
+          "type": "LATENT",
+          "link": 23
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 24
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            25
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VAEDecode"
+      },
+      "widgets_values": []
+    },
+    {
+      "id": 11,
+      "type": "SaveImage",
+      "title": "Guardar PNG · generación",
+      "pos": [
+        44,
+        603
+      ],
+      "size": [
+        382,
+        324
+      ],
+      "flags": {},
+      "order": 19,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 25
+        },
+        {
+          "name": "filename_prefix",
+          "type": "STRING",
+          "widget": {
+            "name": "filename_prefix"
+          },
+          "link": 51
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "SaveImage"
+      },
+      "widgets_values": [
+        "propios/anima-modular/personaje"
+      ]
+    },
+    {
+      "id": 20,
+      "type": "Note",
+      "title": "Preparar imagen inicial",
+      "pos": [
+        44,
+        1691
+      ],
+      "size": [
+        382,
+        156
+      ],
+      "flags": {},
+      "order": 20,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "Note"
+      },
+      "widgets_values": [
+        "Abre el editor, carga o dibuja la base y pulsa Save. Ajusta aquí el tamaño. El denoise se controla en el paso 01."
+      ],
+      "color": "#35312a",
+      "bgcolor": "#4a4335"
+    },
+    {
+      "id": 21,
+      "type": "Note",
+      "title": "Preparar referencias",
+      "pos": [
+        850,
+        1482
+      ],
+      "size": [
+        624,
+        174
+      ],
+      "flags": {},
+      "order": 21,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "Note"
+      },
+      "widgets_values": [
+        "Abre la referencia 1 y pulsa Save al terminar. Las otras dos son opcionales. Para un mismo personaje puedes combinar un retrato y una vista de cuerpo completo. Pon en 0 el peso de cada referencia que no quieras usar. En la ruta combinada, el tamaño sale de img2img."
+      ],
+      "color": "#35312a",
+      "bgcolor": "#4a4335"
+    },
+    {
+      "id": 22,
+      "type": "Note",
+      "title": "Empieza aquí",
+      "pos": [
+        44,
+        90
+      ],
+      "size": [
+        382,
+        98
+      ],
+      "flags": {},
+      "order": 22,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "Note"
+      },
+      "widgets_values": [
+        "Elige ruta, escribe el prompt en 02 y decide si quieres pose en 03. Si tu ruta usa imágenes, prepáralas en 04. Pulsa Ejecutar y revisa la salida en 05."
+      ],
+      "color": "#35312a",
+      "bgcolor": "#4a4335"
+    },
+    {
+      "id": 23,
+      "type": "Note",
+      "title": "Ajustes de muestreo",
+      "pos": [
+        757,
+        3824
+      ],
+      "size": [
+        717,
+        105
+      ],
+      "flags": {},
+      "order": 23,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "Note"
+      },
+      "widgets_values": [
+        "El muestreo principal es común a las cuatro rutas. El intervalo de pose determina en qué parte de los pasos se aplica la guía. El denoise de img2img se ajusta en 01."
+      ],
+      "color": "#35312a",
+      "bgcolor": "#4a4335"
+    },
+    {
+      "id": 24,
+      "type": "Note",
+      "title": "Abrir Model Vault",
+      "pos": [
+        44,
+        3898
+      ],
+      "size": [
+        642,
+        106
+      ],
+      "flags": {},
+      "order": 24,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "Note"
+      },
+      "widgets_values": [
+        "Pulsa Agregar LoRA para elegir un archivo de la biblioteca y ajusta su peso en la pila."
+      ],
+      "color": "#35312a",
+      "bgcolor": "#4a4335"
+    },
+    {
+      "id": 30,
+      "type": "AIHubImagePrompt",
+      "title": "Imagen a prompt",
+      "pos": [
+        44,
+        4158
+      ],
+      "size": [
+        930,
+        559
+      ],
+      "flags": {},
+      "order": 25,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "texto",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "AIHubImagePrompt",
+        "cnr_id": "aihub_vault",
+        "aihub_source_image_node": 4,
+        "aihub_target_prompt_node": 5,
+        "aihub_caption_model": "qwen3vl_8b_fp8_scaled.safetensors"
+      },
+      "widgets_values": [
+        ""
+      ]
+    },
+    {
+      "id": 31,
+      "type": "Note",
+      "title": "Preparar texto a partir de una imagen",
+      "pos": [
+        1018,
+        4158
+      ],
+      "size": [
+        456,
+        150
+      ],
+      "flags": {},
+      "order": 26,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "Note"
+      },
+      "widgets_values": [
+        "Carga una imagen, ejecuta el asistente y revisa sus etiquetas. Copia las que necesites al prompt en 02."
+      ]
+    },
+    {
+      "id": 32,
+      "type": "ModelPatchLoader",
+      "title": "Modelo de pose · Toyxyz 3D o Kohya",
+      "pos": [
+        1022,
+        625
+      ],
+      "size": [
+        452,
+        85
+      ],
+      "flags": {},
+      "order": 27,
+      "mode": 2,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "MODEL_PATCH",
+          "type": "MODEL_PATCH",
+          "links": [
+            30
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ModelPatchLoader"
+      },
+      "widgets_values": [
+        "anima\\anima_3dpose_6200.safetensors"
+      ]
+    },
+    {
+      "id": 33,
+      "type": "LoadImage",
+      "title": "Guía PNG · subir imagen",
+      "pos": [
+        1022,
+        238
+      ],
+      "size": [
+        452,
+        341
+      ],
+      "flags": {},
+      "order": 28,
+      "mode": 2,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            31
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": [],
+          "slot_index": 1
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LoadImage"
+      },
+      "widgets_values": [
+        "pose-toyxyz-autor.png",
+        "image"
+      ]
+    },
+    {
+      "id": 34,
+      "type": "AnimaLLLiteApply",
+      "title": "Pose · fuerza e intervalo",
+      "pos": [
+        757,
+        3465
+      ],
+      "size": [
+        346,
+        177
+      ],
+      "flags": {},
+      "order": 29,
+      "mode": 2,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 29
+        },
+        {
+          "name": "model_patch",
+          "type": "MODEL_PATCH",
+          "link": 30
+        },
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 31
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            34
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "AnimaLLLiteApply"
+      },
+      "widgets_values": [
+        1.0,
+        0.0,
+        1.0
+      ]
+    },
+    {
+      "id": 35,
+      "type": "ComfySwitchNode",
+      "title": "Aplicar guía si Pose está activa",
+      "pos": [
+        1128,
+        3465
+      ],
+      "size": [
+        346,
+        126
+      ],
+      "flags": {},
+      "order": 30,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "switch",
+          "type": "BOOLEAN",
+          "link": 32
+        },
+        {
+          "name": "on_false",
+          "type": "MODEL",
+          "link": 33
+        },
+        {
+          "name": "on_true",
+          "type": "MODEL",
+          "link": 34
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "type": "MODEL",
+          "links": [
+            8,
+            14
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ComfySwitchNode"
+      },
+      "widgets_values": [
+        false
+      ]
+    },
+    {
+      "id": 36,
+      "type": "Note",
+      "title": "Elegir la guía correcta",
+      "pos": [
+        1022,
+        756
+      ],
+      "size": [
+        452,
+        164
+      ],
+      "flags": {},
+      "order": 31,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "Note"
+      },
+      "widgets_values": [
+        "Activa Pose arriba y sube la guía. Con Toyxyz 3D, usa un maniquí sombreado sobre negro. Para un esqueleto OpenPose usa el parche Kohya. Mantén la misma proporción que la salida."
+      ]
+    },
+    {
+      "id": 37,
+      "type": "AIHubAnimaOptions",
+      "title": "Pose y tarea · Generar o Retocar PNG",
+      "pos": [
+        1022,
+        90
+      ],
+      "size": [
+        452,
+        103
+      ],
+      "flags": {},
+      "order": 32,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "pose",
+          "type": "BOOLEAN",
+          "links": [
+            32,
+            52
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "AIHubAnimaOptions",
+        "aihub_mode_node": 19,
+        "aihub_pose_nodes": [
+          32,
+          33,
+          34
+        ],
+        "aihub_generate_nodes": [
+          5,
+          9,
+          10,
+          11,
+          19,
+          35,
+          50,
+          51,
+          52
+        ],
+        "aihub_retouch_nodes": [
+          40,
+          41,
+          42,
+          43,
+          44,
+          45,
+          46,
+          47,
+          48
+        ],
+        "aihub_guided": true
+      },
+      "widgets_values": [
+        false,
+        "generate"
+      ]
+    },
+    {
+      "id": 40,
+      "type": "PixaromaInpaintCrop",
+      "title": "PNG a retocar · abrir editor de máscara",
+      "pos": [
+        44,
+        2105
+      ],
+      "size": [
+        410,
+        460
+      ],
+      "flags": {},
+      "order": 35,
+      "mode": 2,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            35
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": [
+            36
+          ],
+          "slot_index": 1
+        },
+        {
+          "name": "crop_info",
+          "type": "PIXAROMA_CROP_INFO",
+          "links": [
+            37,
+            38
+          ],
+          "slot_index": 2
+        },
+        {
+          "name": "width",
+          "type": "INT",
+          "links": [],
+          "slot_index": 3
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "links": [],
+          "slot_index": 4
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PixaromaInpaintCrop"
+      },
+      "widgets_values": [
+        "free (multiple only)",
+        1024,
+        16,
+        48,
+        0,
+        0,
+        0,
+        "mask",
+        false,
+        null,
+        {
+          "state_json": "{\"aihub_versioned_retouch\": true}"
+        }
+      ]
+    },
+    {
+      "id": 41,
+      "type": "AIHubAnimaRetouchMask",
+      "title": "Comprobar composición y máscara",
+      "pos": [
+        499,
+        2632
+      ],
+      "size": [
+        238,
+        84
+      ],
+      "flags": {},
+      "order": 36,
+      "mode": 2,
+      "inputs": [
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": 36
+        },
+        {
+          "name": "crop_info",
+          "type": "PIXAROMA_CROP_INFO",
+          "link": 37
+        }
+      ],
+      "outputs": [
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": [
+            41
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "AIHubAnimaRetouchMask"
+      },
+      "widgets_values": []
+    },
+    {
+      "id": 42,
+      "type": "VAEEncode",
+      "title": "Codificar el recorte original",
+      "pos": [
+        759,
+        2632
+      ],
+      "size": [
+        238,
+        84
+      ],
+      "flags": {},
+      "order": 37,
+      "mode": 2,
+      "inputs": [
+        {
+          "name": "pixels",
+          "type": "IMAGE",
+          "link": 35
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 39
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            40
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VAEEncode"
+      },
+      "widgets_values": []
+    },
+    {
+      "id": 43,
+      "type": "SetLatentNoiseMask",
+      "title": "Aplicar máscara al recorte",
+      "pos": [
+        499,
+        2762
+      ],
+      "size": [
+        498,
+        91
+      ],
+      "flags": {},
+      "order": 38,
+      "mode": 2,
+      "inputs": [
+        {
+          "name": "samples",
+          "type": "LATENT",
+          "link": 40
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": 41
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            45
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "SetLatentNoiseMask"
+      },
+      "widgets_values": []
+    },
+    {
+      "id": 44,
+      "type": "KSampler",
+      "title": "Retoque · muestreo local",
+      "pos": [
+        499,
+        2281
+      ],
+      "size": [
+        498,
+        303
+      ],
+      "flags": {},
+      "order": 39,
+      "mode": 2,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 42
+        },
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": 43
+        },
+        {
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": 44
+        },
+        {
+          "name": "latent_image",
+          "type": "LATENT",
+          "link": 45
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            46
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "KSampler"
+      },
+      "widgets_values": [
+        20261029,
+        "fixed",
+        18,
+        4.5,
+        "euler",
+        "simple",
+        0.35
+      ]
+    },
+    {
+      "id": 45,
+      "type": "VAEDecode",
+      "title": "Decodificar solo el recorte",
+      "pos": [
+        1042,
+        2610
+      ],
+      "size": [
+        432,
+        86
+      ],
+      "flags": {},
+      "order": 40,
+      "mode": 2,
+      "inputs": [
+        {
+          "name": "samples",
+          "type": "LATENT",
+          "link": 46
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 47
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            48
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VAEDecode"
+      },
+      "widgets_values": []
+    },
+    {
+      "id": 46,
+      "type": "PixaromaInpaintStitch",
+      "title": "Reintegrar el retoque en el PNG original",
+      "pos": [
+        1042,
+        2742
+      ],
+      "size": [
+        432,
+        154
+      ],
+      "flags": {},
+      "order": 41,
+      "mode": 2,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 48
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": null
+        },
+        {
+          "name": "crop_info",
+          "type": "PIXAROMA_CROP_INFO",
+          "link": 38
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            49
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "original",
+          "type": "IMAGE",
+          "links": [],
+          "slot_index": 1
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PixaromaInpaintStitch"
+      },
+      "widgets_values": [
+        0,
+        "mask",
+        "off"
+      ]
+    },
+    {
+      "id": 47,
+      "type": "SaveImage",
+      "title": "Guardar PNG · retoque",
+      "pos": [
+        1042,
+        2105
+      ],
+      "size": [
+        432,
+        457
+      ],
+      "flags": {},
+      "order": 42,
+      "mode": 2,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 49
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "SaveImage"
+      },
+      "widgets_values": [
+        "propios/anima-modular/retoque"
+      ]
+    },
+    {
+      "id": 48,
+      "type": "CLIPTextEncode",
+      "title": "Prompt del retoque",
+      "pos": [
+        44,
+        2610
+      ],
+      "size": [
+        410,
+        243
+      ],
+      "flags": {},
+      "order": 43,
+      "mode": 2,
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 50
+        }
+      ],
+      "outputs": [
+        {
+          "name": "CONDITIONING",
+          "type": "CONDITIONING",
+          "links": [
+            43
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "CLIPTextEncode"
+      },
+      "widgets_values": [
+        ""
+      ]
+    },
+    {
+      "id": 49,
+      "type": "Note",
+      "title": "Pasos del retoque",
+      "pos": [
+        499,
+        2105
+      ],
+      "size": [
+        498,
+        130
+      ],
+      "flags": {},
+      "order": 44,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "Note"
+      },
+      "widgets_values": [
+        "Cambia la tarea a Retocar PNG en 03. Carga el PNG y pinta el área a cambiar. Guarda la máscara, escribe el prompt del retoque y pulsa Ejecutar. Vuelve a Generar en 03 para continuar con una imagen nueva."
+      ]
+    },
+    {
+      "id": 51,
+      "type": "PrimitiveString",
+      "title": "Prefijo · sin-pose",
+      "pos": [
+        757,
+        3980
+      ],
+      "size": [
+        212,
+        70
+      ],
+      "flags": {
+        "collapsed": true
+      },
+      "order": 45,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": [
+            53
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PrimitiveString"
+      },
+      "widgets_values": [
+        "propios/anima-modular/personaje-sin-pose"
+      ]
+    },
+    {
+      "id": 52,
+      "type": "PrimitiveString",
+      "title": "Prefijo · con-pose",
+      "pos": [
+        992,
+        3980
+      ],
+      "size": [
+        212,
+        70
+      ],
+      "flags": {
+        "collapsed": true
+      },
+      "order": 46,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": [
+            54
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PrimitiveString"
+      },
+      "widgets_values": [
+        "propios/anima-modular/personaje-con-pose"
+      ]
+    },
+    {
+      "id": 50,
+      "type": "ComfySwitchNode",
+      "title": "Nombre del PNG según Pose",
+      "pos": [
+        1228,
+        3980
+      ],
+      "size": [
+        245,
+        76
+      ],
+      "flags": {
+        "collapsed": true
+      },
+      "order": 47,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "switch",
+          "type": "BOOLEAN",
+          "link": 52
+        },
+        {
+          "name": "on_false",
+          "type": "STRING",
+          "link": 53
+        },
+        {
+          "name": "on_true",
+          "type": "STRING",
+          "link": 54
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "type": "STRING",
+          "links": [
+            51
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ComfySwitchNode"
+      },
+      "widgets_values": [
+        false
+      ]
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      0,
+      13,
+      0,
+      "MODEL"
+    ],
+    [
+      2,
+      4,
+      0,
+      14,
+      0,
+      "IMAGE"
+    ],
+    [
+      4,
+      2,
+      0,
+      5,
+      0,
+      "CLIP"
+    ],
+    [
+      5,
+      2,
+      0,
+      6,
+      0,
+      "CLIP"
+    ],
+    [
+      6,
+      14,
+      0,
+      15,
+      0,
+      "IMAGE"
+    ],
+    [
+      7,
+      3,
+      0,
+      15,
+      1,
+      "VAE"
+    ],
+    [
+      8,
+      35,
+      0,
+      16,
+      0,
+      "MODEL"
+    ],
+    [
+      9,
+      2,
+      0,
+      16,
+      1,
+      "CLIP"
+    ],
+    [
+      10,
+      3,
+      0,
+      16,
+      2,
+      "VAE"
+    ],
+    [
+      11,
+      25,
+      0,
+      16,
+      3,
+      "IMAGE"
+    ],
+    [
+      14,
+      35,
+      0,
+      19,
+      0,
+      "MODEL"
+    ],
+    [
+      15,
+      16,
+      0,
+      19,
+      1,
+      "MODEL"
+    ],
+    [
+      16,
+      15,
+      0,
+      19,
+      2,
+      "LATENT"
+    ],
+    [
+      17,
+      18,
+      0,
+      19,
+      3,
+      "LATENT"
+    ],
+    [
+      18,
+      19,
+      0,
+      9,
+      0,
+      "MODEL"
+    ],
+    [
+      19,
+      19,
+      1,
+      9,
+      3,
+      "LATENT"
+    ],
+    [
+      20,
+      19,
+      2,
+      9,
+      4,
+      "FLOAT"
+    ],
+    [
+      21,
+      5,
+      0,
+      9,
+      1,
+      "CONDITIONING"
+    ],
+    [
+      22,
+      6,
+      0,
+      9,
+      2,
+      "CONDITIONING"
+    ],
+    [
+      23,
+      9,
+      0,
+      10,
+      0,
+      "LATENT"
+    ],
+    [
+      24,
+      3,
+      0,
+      10,
+      1,
+      "VAE"
+    ],
+    [
+      25,
+      10,
+      0,
+      11,
+      0,
+      "IMAGE"
+    ],
+    [
+      26,
+      26,
+      0,
+      16,
+      4,
+      "IMAGE"
+    ],
+    [
+      27,
+      27,
+      0,
+      16,
+      5,
+      "IMAGE"
+    ],
+    [
+      28,
+      28,
+      0,
+      19,
+      4,
+      "LATENT"
+    ],
+    [
+      29,
+      13,
+      0,
+      34,
+      0,
+      "MODEL"
+    ],
+    [
+      30,
+      32,
+      0,
+      34,
+      1,
+      "MODEL_PATCH"
+    ],
+    [
+      31,
+      33,
+      0,
+      34,
+      2,
+      "IMAGE"
+    ],
+    [
+      32,
+      37,
+      0,
+      35,
+      0,
+      "BOOLEAN"
+    ],
+    [
+      33,
+      13,
+      0,
+      35,
+      1,
+      "MODEL"
+    ],
+    [
+      34,
+      34,
+      0,
+      35,
+      2,
+      "MODEL"
+    ],
+    [
+      35,
+      40,
+      0,
+      42,
+      0,
+      "IMAGE"
+    ],
+    [
+      36,
+      40,
+      1,
+      41,
+      0,
+      "MASK"
+    ],
+    [
+      37,
+      40,
+      2,
+      41,
+      1,
+      "PIXAROMA_CROP_INFO"
+    ],
+    [
+      38,
+      40,
+      2,
+      46,
+      2,
+      "PIXAROMA_CROP_INFO"
+    ],
+    [
+      39,
+      3,
+      0,
+      42,
+      1,
+      "VAE"
+    ],
+    [
+      40,
+      42,
+      0,
+      43,
+      0,
+      "LATENT"
+    ],
+    [
+      41,
+      41,
+      0,
+      43,
+      1,
+      "MASK"
+    ],
+    [
+      42,
+      13,
+      0,
+      44,
+      0,
+      "MODEL"
+    ],
+    [
+      43,
+      48,
+      0,
+      44,
+      1,
+      "CONDITIONING"
+    ],
+    [
+      44,
+      6,
+      0,
+      44,
+      2,
+      "CONDITIONING"
+    ],
+    [
+      45,
+      43,
+      0,
+      44,
+      3,
+      "LATENT"
+    ],
+    [
+      46,
+      44,
+      0,
+      45,
+      0,
+      "LATENT"
+    ],
+    [
+      47,
+      3,
+      0,
+      45,
+      1,
+      "VAE"
+    ],
+    [
+      48,
+      45,
+      0,
+      46,
+      0,
+      "IMAGE"
+    ],
+    [
+      49,
+      46,
+      0,
+      47,
+      0,
+      "IMAGE"
+    ],
+    [
+      50,
+      2,
+      0,
+      48,
+      0,
+      "CLIP"
+    ],
+    [
+      51,
+      50,
+      0,
+      11,
+      1,
+      "STRING"
+    ],
+    [
+      52,
+      37,
+      0,
+      50,
+      0,
+      "BOOLEAN"
+    ],
+    [
+      53,
+      51,
+      0,
+      50,
+      1,
+      "STRING"
+    ],
+    [
+      54,
+      52,
+      0,
+      50,
+      2,
+      "STRING"
+    ]
+  ],
+  "groups": [
+    {
+      "title": "01 · RUTA · empezar aquí",
+      "bounding": [
+        20,
+        20,
+        430,
+        489
+      ],
+      "color": "#665c3c",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "title": "02 · PROMPT · escena y estilo",
+      "bounding": [
+        474,
+        20,
+        500,
+        489
+      ],
+      "color": "#35536a",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "title": "02 · TXT2IMG · tamaño",
+      "bounding": [
+        474,
+        533,
+        500,
+        342
+      ],
+      "color": "#665c3c",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "title": "03 · POSE",
+      "bounding": [
+        998,
+        20,
+        500,
+        931
+      ],
+      "color": "#343b42",
+      "flags": {},
+      "font_size": 24
+    },
+    {
+      "title": "04 · IMG2IMG",
+      "bounding": [
+        20,
+        979,
+        430,
+        1020
+      ],
+      "color": "#343b42",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "title": "04 · SNAPREF",
+      "bounding": [
+        474,
+        979,
+        1024,
+        1020
+      ],
+      "color": "#343b42",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "title": "05 · SALIDA · resultado",
+      "bounding": [
+        20,
+        533,
+        430,
+        418
+      ],
+      "color": "#35536a",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "title": "06 · RETOQUE",
+      "bounding": [
+        20,
+        2035,
+        1478,
+        985
+      ],
+      "color": "#343b42",
+      "flags": {},
+      "font_size": 24
+    },
+    {
+      "title": "07 · MODELOS · Vault",
+      "bounding": [
+        20,
+        3056,
+        690,
+        1000
+      ],
+      "color": "#35536a",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "title": "07 · AJUSTES AVANZADOS · muestreo y control",
+      "bounding": [
+        733,
+        3056,
+        765,
+        1000
+      ],
+      "color": "#5d513c",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "title": "08 · ASISTENTE · imagen a prompt",
+      "bounding": [
+        20,
+        4088,
+        1478,
+        659
+      ],
+      "color": "#4e5266",
+      "font_size": 24,
+      "flags": {}
+    }
+  ],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.77,
+      "offset": [
+        92,
+        114
+      ]
+    },
+    "aihub_own_workflow": {
+      "version": 6,
+      "default_mode": "txt2img",
+      "routes": [
+        "txt2img",
+        "img2img",
+        "SnapRef",
+        "img2img + SnapRef"
+      ],
+      "optional_modules": [
+        "pose",
+        "retouch"
+      ]
+    }
+  },
+  "version": 0.4
+}

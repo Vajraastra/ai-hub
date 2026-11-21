@@ -22,6 +22,124 @@ let modelsRequestId = 0;
 let detailRequestId = 0;
 const savingModels = new Set();
 
+// Embedded selection uses the real Vault catalogue and filters, without writes.
+const PICKER_LORA_TYPES = new Set(["lora", "locon", "lycoris", "lokr"]);
+
+function getPickerContext(view) {
+  const inactive = { requested: false, enabled: false };
+  if (!view?.location) return inactive;
+  const params = new URLSearchParams(view.location.search);
+  if (params.get("picker") !== "loras") return inactive;
+  const invalid = { requested: true, enabled: false };
+  if (!view.parent || view.parent === view) return invalid;
+  if (["picker", "picker_session", "target_origin"].some(key => params.getAll(key).length !== 1)) return invalid;
+  const sessionId = params.get("picker_session");
+  if (!/^[A-Za-z0-9_-]{16,128}$/.test(sessionId || "")) return invalid;
+  try {
+    const requestedOrigin = params.get("target_origin");
+    const origin = new URL(requestedOrigin);
+    const port = origin.port ? Number(origin.port) : 80;
+    if (origin.protocol !== "http:" || !["127.0.0.1", "localhost", "[::1]"].includes(origin.hostname) ||
+        origin.username || origin.password || origin.origin !== requestedOrigin ||
+        origin.pathname !== "/" || origin.search || origin.hash || port < 1 || port > 65535) return invalid;
+    return { requested: true, enabled: true, sessionId, targetOrigin: origin.origin };
+  } catch (_) { return invalid; }
+}
+
+const vaultPicker = Object.freeze(getPickerContext(typeof window === "undefined" ? null : window));
+let pickerMenuHash = null;
+const pickerPending = new Set();
+
+function isPickerLora(model) {
+  return PICKER_LORA_TYPES.has(String(model?.model_type || "").toLowerCase());
+}
+
+function pickerModels(models) {
+  return vaultPicker.requested ? models.filter(isPickerLora) : models;
+}
+
+function closePickerMenu() {
+  const menu = $("vault-picker-menu");
+  if (menu) menu.hidden = true;
+  pickerMenuHash = null;
+}
+
+function pickerStatus(message) {
+  const status = $("vault-picker-status");
+  if (status) status.textContent = message;
+}
+
+function openPickerMenu(event, model) {
+  if (!vaultPicker.requested) return;
+  event.preventDefault();
+  event.stopPropagation();
+  closePickerMenu();
+  if (!vaultPicker.enabled) {
+    pickerStatus("Abre este selector desde Agregar LoRA en el nodo de ComfyUI.");
+    return;
+  }
+  if (!isPickerLora(model) || model.missing || !/^[a-fA-F0-9]{64}$/.test(model.hash || "")) {
+    pickerStatus("Este LoRA no está disponible para agregar.");
+    return;
+  }
+  const menu = $("vault-picker-menu");
+  pickerMenuHash = model.hash.toLowerCase();
+  menu.hidden = false;
+  menu.style.left = Math.max(8, Math.min(Number(event.clientX) || 8, window.innerWidth - 196)) + "px";
+  menu.style.top = Math.max(8, Math.min(Number(event.clientY) || 8, window.innerHeight - 52)) + "px";
+  $("vault-picker-add").focus();
+}
+
+function addPickerSelection() {
+  if (!vaultPicker.enabled || !pickerMenuHash) return false;
+  const hash = pickerMenuHash;
+  const model = allModels.find(item => String(item.hash).toLowerCase() === hash);
+  closePickerMenu();
+  if (!model || !isPickerLora(model) || model.missing) return false;
+  pickerPending.add(hash);
+  window.parent.postMessage({
+    type: "aihub-vault:select-lora", sessionId: vaultPicker.sessionId, hash,
+  }, vaultPicker.targetOrigin);
+  pickerStatus("Agregando " + (model.display_name || model.name || "LoRA") + " al stack…");
+  return true;
+}
+
+function handlePickerResult(event) {
+  if (!vaultPicker.enabled || event.source !== window.parent || event.origin !== vaultPicker.targetOrigin) return;
+  const data = event.data;
+  if (!data || data.type !== "aihub-vault:selection-result" || data.sessionId !== vaultPicker.sessionId ||
+      !/^[a-fA-F0-9]{64}$/.test(data.hash || "") || !["added", "exists", "error"].includes(data.status)) return;
+  const hash = data.hash.toLowerCase();
+  if (!pickerPending.delete(hash)) return;
+  const fallback = { added: "LoRA agregado al stack.", exists: "Este LoRA ya está en el stack.", error: "No se pudo agregar el LoRA." };
+  pickerStatus(typeof data.message === "string" && data.message ? data.message.slice(0, 300) : fallback[data.status]);
+}
+
+function setupVaultPicker() {
+  if (!vaultPicker.requested) return;
+  document.body.classList.add("vault-picker");
+  $("vault-picker-help").hidden = false;
+  $("vault-picker-status").hidden = false;
+  OPERATION_BUTTONS.forEach(id => { $(id).disabled = true; });
+  pickerStatus(vaultPicker.enabled
+    ? "Filtra por arquitectura o carpeta. Clic derecho en una tarjeta → Agregar al stack."
+    : "Selector no conectado. Ábrelo desde Agregar LoRA en el nodo de ComfyUI.");
+  $("vault-picker-add").addEventListener("click", addPickerSelection);
+  document.addEventListener("pointerdown", event => {
+    if (!$("vault-picker-menu").contains(event.target)) closePickerMenu();
+  });
+  document.addEventListener("contextmenu", event => { event.preventDefault(); closePickerMenu(); });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !$("vault-picker-menu").hidden) {
+      event.preventDefault(); event.stopPropagation(); closePickerMenu();
+    }
+  });
+  window.addEventListener("blur", closePickerMenu);
+  window.addEventListener("resize", closePickerMenu);
+  if (vaultPicker.enabled) window.addEventListener("message", handlePickerResult);
+}
+
+
 const CATEGORIES = [
   { id: "checkpoint",        label: () => t("vault.cat_checkpoint") },
   { id: "lora",              label: () => t("vault.cat_lora")       },
@@ -40,7 +158,8 @@ function modelCategories() {
   const known = new Set(CATEGORIES.map(c => c.id));
   const extra = [...new Set(allModels.map(m => (m.model_type || "unknown").toLowerCase()))]
     .filter(id => !known.has(id)).sort();
-  return [...CATEGORIES, ...extra.map(id => ({ id, label: () => id }))];
+  const categories = [...CATEGORIES, ...extra.map(id => ({ id, label: () => id }))];
+  return vaultPicker.requested ? categories.filter(category => PICKER_LORA_TYPES.has(category.id)) : categories;
 }
 
 // ════════════════════════════════════════════════════════════════
@@ -59,7 +178,7 @@ function showToast(msg) {
 // Copy for WebUI
 // ════════════════════════════════════════════════════════════════
 function getCopyString(model, weight) {
-  if (model.missing) return null;
+  if (vaultPicker.requested || model.missing) return null;
   const type       = (model.model_type || "").toLowerCase();
   const fname      = String(model.file_path || model.name || "").replace(/\\/g, "/").split("/").pop();
   const nameNoExt  = fname.replace(/\.[^.]+$/, "");
@@ -112,7 +231,7 @@ async function loadModels() {
     const data = await res.json();
     if (requestId !== modelsRequestId) return;
     if (!Array.isArray(data.models)) throw new Error(t("vault.load_error"));
-    allModels = data.models || [];
+    allModels = pickerModels(data.models || []);
     computeSubfolderMap();
     renderArchitectureOptions();
     renderSidebar();
@@ -170,6 +289,7 @@ function civitaiResultMessage(stats) {
 // Renderizado del grid
 // ════════════════════════════════════════════════════════════════
 function renderGrid() {
+  if (vaultPicker.requested) closePickerMenu();
   const grid = $("model-grid");
   const cnt = filteredModels.length;
   $("model-count").textContent = cnt !== 1
@@ -205,7 +325,7 @@ function renderGrid() {
       pending                 ? "pending-move" : "",
     ].filter(Boolean).join(" ");
     card.dataset.hash = m.hash;
-    card.draggable    = !m.missing;
+    card.draggable    = !vaultPicker.requested && !m.missing;
 
     card.innerHTML = `
       ${thumbUrl
@@ -232,7 +352,7 @@ function renderGrid() {
 
     // Drag events
     card.addEventListener("dragstart", e => {
-      if (m.missing || operationBusy) { e.preventDefault(); return; }
+      if (vaultPicker.requested || m.missing || operationBusy) { e.preventDefault(); return; }
       // Ghost semitransparente
       const ghost = card.cloneNode(true);
       ghost.style.cssText = "position:fixed;top:-9999px;left:-9999px;width:160px;opacity:0.6;pointer-events:none;";
@@ -250,6 +370,7 @@ function renderGrid() {
     });
     card.addEventListener("dragend", () => card.classList.remove("dragging"));
 
+    if (vaultPicker.requested) card.addEventListener("contextmenu", event => openPickerMenu(event, m));
     card.addEventListener("click", () => openDetails(m.hash));
     grid.appendChild(card);
   });
@@ -510,18 +631,19 @@ function renderDetails(m) {
     <div>${civitaiTagsHtml}</div>` : ""}
 
     <div class="detail-section-title">${t("vault.detail_custom_tags")}</div>
-    <input type="text" id="detail-tags" value="${escapeHtml(m.custom_tags || "")}"
+    <input type="text" id="detail-tags" ${vaultPicker.requested ? "readonly" : ""} value="${escapeHtml(m.custom_tags || "")}"
            placeholder="${escapeHtml(t("vault.detail_custom_tags_placeholder"))}">
 
     <div class="detail-section-title">${t("vault.detail_notes")}</div>
-    <textarea id="detail-notes" placeholder="${escapeHtml(t("vault.detail_notes_placeholder"))}">${escapeHtml(m.user_notes || "")}</textarea>
+    <textarea id="detail-notes" ${vaultPicker.requested ? "readonly" : ""} placeholder="${escapeHtml(t("vault.detail_notes_placeholder"))}">${escapeHtml(m.user_notes || "")}</textarea>
     <div style="display:flex;gap:8px;margin-top:8px">
-      <button id="detail-save" class="btn btn-primary" style="flex:1;font-size:12px" ${savingModels.has(m.hash) ? "disabled" : ""}
+      <button id="detail-save" ${vaultPicker.requested ? "hidden" : ""} class="btn btn-primary" style="flex:1;font-size:12px" ${savingModels.has(m.hash) ? "disabled" : ""}
               onclick="saveModelData('${m.hash}')">${t("vault.detail_save")}</button>
     </div>`;
 }
 
 async function saveModelData(hash) {
+  if (vaultPicker.requested) return;
   if (selectedHash !== hash || savingModels.has(hash)) return;
   const notes = $("detail-notes")?.value ?? null;
   const tags  = $("detail-tags")?.value  ?? null;
@@ -563,6 +685,7 @@ function closeCivitaiMenu() {
 }
 
 async function withLibraryOperation(action) {
+  if (vaultPicker.requested) return;
   if (operationBusy) return;
   setOperationBusy(true);
   try {
@@ -576,6 +699,7 @@ async function withLibraryOperation(action) {
 }
 
 async function checkedJson(url, options) {
+  if (vaultPicker.requested && options?.method && options.method.toUpperCase() !== "GET") throw new Error("El selector de LoRAs es de solo lectura.");
   const res = await fetch(url, options);
   const info = await res.json();
   if (!res.ok) throw new Error(info.detail || info.error || `Error ${res.status}`);
@@ -583,6 +707,7 @@ async function checkedJson(url, options) {
 }
 
 async function runLibraryJob(url, kind) {
+  if (vaultPicker.requested) throw new Error("El selector de LoRAs es de solo lectura.");
   const local = kind === "scan";
   $("operation-result").hidden = true;
   $("scan-kind").dataset.kind = local ? "vault.scanning_local" : "vault.downloading_civitai";
@@ -680,7 +805,8 @@ function modelArchitecture(model) {
 }
 
 function architectureModels() {
-  return currentArch ? allModels.filter(m => modelArchitecture(m).toLowerCase() === currentArch.toLowerCase()) : allModels;
+  const models = pickerModels(allModels);
+  return currentArch ? models.filter(m => modelArchitecture(m).toLowerCase() === currentArch.toLowerCase()) : models;
 }
 
 function libraryFilterModels() {
@@ -692,7 +818,7 @@ function libraryFilterModels() {
 
 function renderArchitectureOptions() {
   const architectureNames = new Map();
-  allModels.forEach(m => {
+  pickerModels(allModels).forEach(m => {
     const arch = modelArchitecture(m);
     if (!architectureNames.has(arch.toLowerCase())) architectureNames.set(arch.toLowerCase(), arch);
   });
@@ -770,6 +896,7 @@ function applyFilters() {
 // Drag & Drop — staging
 // ════════════════════════════════════════════════════════════════
 function stageMove(dragData, targetCat, targetSub) {
+  if (vaultPicker.requested) return;
   if (operationBusy) return;
   const { hash } = dragData || {};
   const model = allModels.find(m => m.hash === hash);
@@ -809,6 +936,7 @@ function updateSyncBtn() {
 }
 
 async function applyPendingMoves() {
+  if (vaultPicker.requested) return false;
   const moves = Object.entries(pendingMoves).map(([hash, info]) => ({
     hash,
     target_folder: info.targetFolder,
@@ -859,6 +987,7 @@ function escapeHtml(str) {
 // Init
 // ════════════════════════════════════════════════════════════════
 document.addEventListener("DOMContentLoaded", () => {
+  setupVaultPicker();
   // Carga inicial
   loadModels();
 

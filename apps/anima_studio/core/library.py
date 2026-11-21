@@ -21,6 +21,7 @@ from string import Formatter
 from typing import Any
 
 from . import pieces as piece_templates
+from .dimensions import validate_dimensions
 
 
 class LibraryError(ValueError):
@@ -68,6 +69,7 @@ class Library:
         self.root = Path(root).resolve()
         self.root.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
+        self._history_headers = {}
 
     def _path(self, *parts: str) -> Path:
         path = self.root.joinpath(*parts)
@@ -203,9 +205,10 @@ class Library:
         for fmt in formats:
             if not isinstance(fmt, dict) or not fmt.get("id") or not fmt.get("name"):
                 raise LibraryError("Cada formato necesita identificador y nombre.")
-            if any(type(fmt.get(axis)) is not int or not 1 <= fmt[axis] <= 16384
-                   for axis in ("width", "height")):
-                raise LibraryError("Dimensiones de formato no válidas.")
+            try:
+                validate_dimensions(fmt.get("width"), fmt.get("height"))
+            except ValueError as exc:
+                raise LibraryError(str(exc)) from exc
         days = settings.get("retention_days", value.get("retention_days"))
         if days is not None and (type(days) is not int or not 0 <= days <= 36500):
             raise LibraryError("Retención no válida.")
@@ -612,6 +615,62 @@ class Library:
     def get_generation(self, asset_id: str) -> dict:
         with self._lock:
             return self._read(self._generation_path(asset_id))
+
+    def generation_headers(self) -> list[dict]:
+        """Cache only index fields; JSON on disk remains authoritative."""
+        with self._lock:
+            present = set()
+            for path in self._path("history").glob("*.json"):
+                path = self._path(str(path.relative_to(self.root)))
+                present.add(path.name)
+                stat = path.stat()
+                signature = (stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size)
+                cached = self._history_headers.get(path.name)
+                if cached is None or cached[0] != signature:
+                    value = self._read(path)
+                    header = {key: value.get(key) for key in
+                              ("id", "project_id", "status", "created_at", "purged_at")}
+                    self._history_headers[path.name] = (signature, header)
+            for name in self._history_headers.keys() - present:
+                del self._history_headers[name]
+            return [dict(entry[1]) for entry in self._history_headers.values()]
+
+    def generation_page(self, project_id=None, status=None, limit=60, cursor=None):
+        if project_id is not None:
+            self.get("projects", project_id)
+        if status is not None and status not in _STATES:
+            raise LibraryError("Estado de revisión no válido.")
+        if type(limit) is not int or not 1 <= limit <= 200:
+            raise LibraryError("El tamaño de página debe estar entre 1 y 200.")
+        boundary = None
+        if cursor:
+            try:
+                boundary = json.loads(cursor)
+                if not isinstance(boundary, list) or len(boundary) != 2 or not all(isinstance(x, str) for x in boundary):
+                    raise ValueError()
+            except (ValueError, TypeError) as exc:
+                raise LibraryError("Cursor de historial no válido.") from exc
+        with self._lock:
+            headers = [record for record in self.generation_headers()
+                       if not record.get("purged_at")
+                       and (project_id is None or record["project_id"] == project_id)
+                       and (status is None or record["status"] == status)]
+            headers.sort(key=lambda r: (r["created_at"], r["id"]), reverse=True)
+            total = len(headers)
+            if boundary:
+                headers = [r for r in headers if (r["created_at"], r["id"]) < tuple(boundary)]
+            selected = headers[:limit]
+            items = []
+            for header in selected:
+                record = self.get_generation(header["id"])
+                # Workflows are for replay/download, not gallery rendering.
+                record.pop("workflow", None)
+                if isinstance(record.get("metadata"), dict):
+                    record["metadata"].pop("workflow", None)
+                items.append(record)
+            next_cursor = (json.dumps([selected[-1]["created_at"], selected[-1]["id"]])
+                           if len(headers) > limit else None)
+            return {"items": items, "next_cursor": next_cursor, "total": total}
 
     def list_generations(self, project_id: str | None = None, status: str | None = None,
                          include_purged: bool = False) -> list[dict]:

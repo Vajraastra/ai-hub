@@ -1,0 +1,9 @@
+.cache/
+pruebas/
+**/__pycache__/
+**/weights/*.safetensors
+HANDOFF.md
+
+# Material de demostración del paquete upstream.
+nodos/terceros/ComfyUI-Pixaroma/workflows/*.jpg
+nodos/terceros/ComfyUI-Pixaroma/assets/audio_studio_parity/test_image.png

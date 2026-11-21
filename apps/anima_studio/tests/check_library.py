@@ -41,6 +41,44 @@ class LibraryChecks(unittest.TestCase):
         self.assertEqual(self.store.get_generation(first["id"])["style_snapshot"]["revision"], 1)
         self.assertEqual(first["seed"], "18446744073709551615")
 
+    def test_project_formats_match_generator_limits(self):
+        from anima_studio.core.pipeline import GenParams, validate_params
+        for width, height in ((128, 128), (2048, 1536), (4096, 4096), (2048, 2048),
+                              (129, 256), (0, 128), (True, 128), (1024.0, 1024)):
+            with self.subTest(size=(width, height)):
+                payload = {"name": "Format", "formats": [{"id": "f", "name": "Format",
+                                                            "width": width, "height": height}]}
+                try:
+                    validate_params(GenParams(prompt="test", width=width, height=height))
+                except ValueError:
+                    with self.assertRaises(LibraryError):
+                        self.store.save("projects", payload)
+                else:
+                    self.store.save("projects", payload)
+
+    def test_history_pages_cache_headers_and_keep_detail_complete(self):
+        records = [self.asset(workflow={"large": "x" * 1000}) for _ in range(5)]
+        self.store.generation_headers()
+        with patch.object(self.store, "_read", wraps=self.store._read) as read:
+            first = self.store.generation_page(limit=2)
+            self.assertEqual(read.call_count, 2)
+        self.assertEqual(first["total"], 5)
+        self.assertNotIn("workflow", first["items"][0])
+        self.assertIn("workflow", self.store.get_generation(first["items"][0]["id"]))
+        # Deleting the cursor record does not shift the next page.
+        cursor_id = first["items"][-1]["id"]
+        (self.root / "history" / f"{cursor_id}.json").unlink()
+        second = self.store.generation_page(limit=2, cursor=first["next_cursor"])
+        self.assertEqual([r["id"] for r in second["items"]], [records[2]["id"], records[1]["id"]])
+        last = self.store.generation_page(limit=2, cursor=second["next_cursor"])
+        self.assertIsNone(last["next_cursor"])
+        self.assertEqual(last["items"][0]["id"], records[0]["id"])
+        self.store.review(records[0]["id"], "rejected")
+        rejected = self.store.generation_page(status="rejected")
+        self.assertEqual([r["id"] for r in rejected["items"]], [records[0]["id"]])
+        with self.assertRaises(LibraryError):
+            self.store.generation_page(cursor='[1, 2]')
+
     def test_project_isolation_and_shared_pieces(self):
         shared = self.store.save("pieces", {"name": "Standing", "kind": "pose"})
         private = self.store.save("pieces", {"name": "Hero", "kind": "character", "project_id": self.two["id"]})

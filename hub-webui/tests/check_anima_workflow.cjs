@@ -78,7 +78,7 @@ function harness() {
   const pages=['styles','production','integrator','library'].map(name=>element(`tab-${name}`));
   const context = vm.createContext({
     console:{...console,error(...args) { control.errors.push(args); }}, AnimaProduction, AnimaPieces, AnimaWorkspace, AnimaCalibration, AnimaElementLab, AnimaElementProfiles, WebSocket:{OPEN:1},
-    crypto:require('node:crypto'),
+    crypto:require('node:crypto'), AbortSignal,
     AnimaPieceLoras:{create() {
       let value=[];
       return {setValue(next=[]) {value=JSON.parse(JSON.stringify(next));},getValue() {return JSON.parse(JSON.stringify(value));},setCatalog() {},destroy() {}};
@@ -96,13 +96,13 @@ function harness() {
         const [,kind,id] = url.match(/\/api\/anima-studio\/([^/]+)\/([^/]+)$/);
         database[kind] = database[kind].filter(item=>item.id !== decodeURIComponent(id));
       }
-      const result = url.endsWith('/bootstrap') ? database : url.includes('/generations?') ? database.generations : {deleted:true};
+      const result = url.split('?')[0].endsWith('/bootstrap') ? database : url.includes('/generations?') ? database.generations : {deleted:true};
       return {ok:true,async text() { return JSON.stringify(result); }};
     },
   });
   const exports = `globalThis.studio = {state,session,renderAll,renderGalleries,renderStyles,renderProductionMenu,
     chooseProduction,productionPayload,selectedPieces,loadRecipe,saveRecipe,deleteImage,deleteResource,reload,
-    refreshGenerations,resetWorkspace,cleanupStorage,pollJob,renderVisualWorkspace,createVisualElement,
+    refreshGenerations,resetWorkspace,cleanupStorage,pollJob,startGeneration,saveProject,renderVisualWorkspace,createVisualElement,
     addVisualElement,removeVisualElement,visualReadiness,updateSessionView,openPiece,savePiece,trialPiece,
     pieceFields,pieceStyleChoices,preferredElementStyle,renderPieceTestStyles,applyPieceStyle,renderPieceEditor,renderElementProfile,readElementPresentation,elementContext,productionPieceChanged,productionStyleChanged,createPieceLoras,setTab,
     beginPieceCreation,isMasterCandidate,restoreComposition,releaseComposition,selectMaster,capturePieceSample,
@@ -675,7 +675,7 @@ test('trying an unnamed unsaved element keeps the editor and frozen composition 
     name:'Poción nueva',seed:'12345678901234567890',piece_test:{token,kind:'item'}};
   context.fetch=async(url,options={})=>{
     requests.push({url,method:options.method||'GET',body:options.body});
-    if(url.endsWith('/bootstrap'))return response(database);
+    if(url.split('?')[0].endsWith('/bootstrap'))return response(database);
     if(url.endsWith('/generate')){database.generations.push(result);return response({job_id:'element-job'});}
     if(url.includes('/jobs/'))return response({status:'done',result});
     if(url.includes('/generations?'))return response(database.generations);
@@ -994,7 +994,7 @@ test('confirmed style deletion removes the shelf and select options before boots
   studio.state.currentStyle=studio.state.styles[0];element('cal-style').value='style';element('prod-style').value='style';
   const staleBootstrap=JSON.stringify(database), fetch=context.fetch;
   let resume;
-  context.fetch=(url,options)=>url.endsWith('/bootstrap')
+  context.fetch=(url,options)=>url.split('?')[0].endsWith('/bootstrap')
     ?new Promise(resolve=>{resume=resolve;}):fetch(url,options);
   const deleting=studio.deleteResource('styles','style');
   await until(()=>resume);
@@ -1032,7 +1032,7 @@ for(const kind of ['generations','styles']) test(`an earlier bootstrap cannot re
   const staleBootstrap=JSON.stringify(database), fetch=context.fetch;
   let resume, held=false;
   context.fetch=(url,options)=>{
-    if(url.endsWith('/bootstrap')&&!held){held=true;return new Promise(resolve=>{resume=resolve;});}
+    if(url.split('?')[0].endsWith('/bootstrap')&&!held){held=true;return new Promise(resolve=>{resume=resolve;});}
     return fetch(url,options);
   };
   const oldReload=studio.reload();
@@ -1199,4 +1199,60 @@ test('a late completed job cannot select a sample already deleted from the works
   await studio.pollJob('job',{purpose:'calibration',mode:'txt2img'});
   assert.equal(studio.state.sampleIds.has('image'),false);
   assert.equal(studio.state.generations.some(image=>image.id==='image'),false);
+});
+
+test('transient polling failures retain the job and interruption until completion', async()=>{
+  const {studio,context,element}=harness(),original=context.fetch;
+  Object.assign(studio.session,{active:true,status:'ready',socket:{readyState:1},id:'session'});
+  let attempts=0;const delays=[];
+  context.setTimeout=(callback,delay)=>{delays.push(delay);callback();};
+  context.fetch=async(url,options)=>{
+    if(url.endsWith('/generate'))return response({job_id:'retry-job'});
+    if(url.endsWith('/jobs/retry-job')){
+      attempts++;
+      assert.equal(studio.state.activeJob,'retry-job');
+      assert.equal(studio.session.generationPending,true);
+      assert.equal(element('interrupt-job').disabled,false);
+      if(attempts===1)throw new TypeError('Network disconnected');
+      if(attempts===2)return {ok:false,status:503,text:async()=>JSON.stringify({detail:'Unavailable'})};
+      return response({status:'done',result:{id:'image'}});
+    }
+    return original(url,options);
+  };
+  await studio.startGeneration({project_id:'project',purpose:'calibration'});
+  assert.equal(attempts,3);assert.deepEqual(delays,[1000,2000]);
+  assert.equal(studio.state.activeJob,null);
+  assert.equal(studio.session.generationPending,false);
+  assert.equal(element('interrupt-job').disabled,true);
+});
+
+test('missing jobs stop retrying and explain that the result is unconfirmed',async()=>{
+  const {studio,context}=harness();studio.state.activeJob='gone';
+  context.fetch=async()=>({ok:false,status:404,text:async()=>JSON.stringify({detail:'Trabajo no encontrado'})});
+  await assert.rejects(studio.pollJob('gone',{}),/No se pudo confirmar el resultado/);
+});
+
+test('history appends pages without duplicates and ignores stale project responses',async()=>{
+  const {studio,context,element}=harness();let calls=0;
+  context.fetch=async()=>response(++calls===1
+    ?{items:[{id:'one',project_id:'project'}],next_cursor:'cursor',total:2}
+    :{items:[{id:'one',project_id:'project'},{id:'two',project_id:'project'}],next_cursor:null,total:2});
+  await studio.refreshGenerations();assert.equal(element('load-more-history').hidden,false);
+  await studio.refreshGenerations(true);assert.equal(studio.state.generations.length,2);
+  assert.equal(element('load-more-history').hidden,true);
+  let release;context.fetch=()=>new Promise(resolve=>{release=resolve;});
+  const pending=studio.refreshGenerations();studio.state.projectId='other';
+  release(response({items:[{id:'stale',project_id:'project'}],total:1}));await pending;
+  assert.equal(studio.state.generations.some(r=>r.id==='stale'),false);
+});
+
+test('project editor rejects oversized and non-aligned formats before sending a save',async()=>{
+  const {studio,element,requests}=harness();
+  for(const [width,height] of [[4096,4096],[2048,2048],[129,256]]){
+    element('format-editor').children=[{dataset:{id:'format'},querySelector(selector){
+      return {value:selector.includes('width')?String(width):selector.includes('height')?String(height):'Format',checked:false};
+    }}];
+    await assert.rejects(studio.saveProject({preventDefault(){}}),/dimensiones múltiplo de 16/);
+  }
+  assert.equal(requests.length,0);
 });

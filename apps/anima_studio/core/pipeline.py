@@ -10,6 +10,7 @@ import uuid
 from dataclasses import asdict, dataclass, field, replace
 
 from .comfy_client import ComfyClient, load_workflow
+from .dimensions import validate_dimensions
 from . import expressions, pose_control
 
 
@@ -63,11 +64,8 @@ def validate_params(params):
                 or min(params.width, params.height) < 1 or max(params.width, params.height) > 4096
                 or params.width * params.height > 16_777_216):
             raise ValueError("El maestro debe tener hasta 4096 píxeles por lado y 16 megapíxeles")
-    elif (type(params.width) is not int or type(params.height) is not int
-          or min(params.width, params.height) < 128 or max(params.width, params.height) > 2048
-          or params.width % 16 or params.height % 16
-          or params.width * params.height > 3_145_728):
-        raise ValueError("Usa dimensiones múltiplo de 16, de 128 a 2048 y hasta 3 megapíxeles")
+    else:
+        validate_dimensions(params.width, params.height)
     if not isinstance(params.steps, int) or not 1 <= params.steps <= 100:
         raise ValueError("Los pasos deben estar entre 1 y 100")
     if not math.isfinite(float(params.cfg)) or not 0 <= float(params.cfg) <= 20:

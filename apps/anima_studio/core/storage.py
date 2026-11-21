@@ -12,7 +12,7 @@ class StorageLifecycle:
 
     def has_pending(self) -> bool:
         return (any(record.get("purged_at") for record in
-                    self.library.list_generations(include_purged=True))
+                    self.library.generation_headers())
                 or any((self.library.root / ".trash").rglob("*.json"))
                 or (self.library.root / ".cleanup_pending").is_file()
                 or any((self.library.root / ".deleting").glob("*"))

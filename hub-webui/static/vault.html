@@ -311,6 +311,33 @@
       color:var(--text-dim); font-size:13px;
     }
     .grid-empty .big-icon { font-size:36px; display:block; margin-bottom:10px; opacity:.4; }
+
+    /* Same Vault, embedded as a read-only LoRA selector. */
+    .vault-picker .back-btn,
+    .vault-picker .vault-actions,
+    .vault-picker #civitai-menu,
+    .vault-picker #library-help,
+    .vault-picker #scan-progress,
+    .vault-picker #detail-save,
+    .vault-picker .card-copy-btn { display:none !important; }
+    #vault-picker-help, #vault-picker-status {
+      padding:7px 16px; flex-shrink:0; font-size:12px; line-height:1.4;
+      color:var(--text-secondary); border-bottom:1px solid var(--border);
+    }
+    #vault-picker-status { color:var(--accent-cyan); }
+    #vault-picker-menu {
+      position:fixed; z-index:300; min-width:180px; padding:5px;
+      border:1px solid var(--border); border-radius:7px;
+      background:var(--bg-card); box-shadow:0 6px 24px #0008;
+    }
+    #vault-picker-add {
+      display:block; width:100%; padding:9px 12px; text-align:left;
+      border:0; border-radius:4px; background:transparent;
+      color:var(--text-primary); font:inherit; cursor:pointer;
+    }
+    #vault-picker-add:hover, #vault-picker-add:focus-visible {
+      background:var(--bg-input); outline:2px solid var(--accent-cyan);
+    }
   </style>
 </head>
 <body>
@@ -346,6 +373,8 @@
       </details>
     </div>
   </header>
+  <div id="vault-picker-help" hidden>Model Vault · Selector de LoRAs. Clic derecho en una tarjeta para agregarla al stack.</div>
+  <div id="vault-picker-status" role="status" aria-live="polite" hidden></div>
   <div id="library-help" data-i18n="vault.library_help">Actualizar biblioteca busca archivos y completa sus datos, imágenes y JSON con Civitai.</div>
   <div id="operation-result" role="status" hidden></div>
   <div id="filter-bar">
@@ -398,6 +427,11 @@
 
   </div><!-- #vault-body -->
 </div><!-- #tool-wrap -->
+
+<!-- Context menu exists only in embedded picker mode. -->
+<div id="vault-picker-menu" role="menu" aria-label="Opciones del LoRA" hidden>
+  <button id="vault-picker-add" type="button" role="menuitem">Agregar al stack</button>
+</div>
 
 <!-- Toast -->
 <div id="toast"></div>

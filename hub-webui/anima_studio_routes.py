@@ -66,7 +66,7 @@ def _storage() -> StorageLifecycle:
 async def _maintain_storage(*, include_orphans=False):
     try:
         storage = _storage()
-        if not storage.has_pending():
+        if not include_orphans and not await asyncio.to_thread(storage.has_pending):
             return {"cleanup_pending": False, "removed_files": 0, "deleted_images": [], "errors": []}
     except (ValueError, OSError) as exc:
         return {"cleanup_pending": True, "errors": [str(exc)]}
@@ -234,6 +234,8 @@ def delete_prompt(prompt_id: str, expected_revision: int = Query(..., ge=1)):
 
 
 def _save(kind: str, payload: dict):
+    if kind == "projects" and isinstance(payload.get("id"), str) and _active_projects.get(payload["id"]):
+        raise HTTPException(409, "Este proyecto tiene una generación en curso. Espera a que termine para configurarlo.")
     if kind == "pieces" and payload.get("kind") not in _PIECE_KINDS:
         raise HTTPException(400, "Tipo de pieza desconocido.")
     if kind == "styles":
@@ -285,7 +287,7 @@ for _kind in _KINDS:
 
 
 @anima_studio_router.get("/bootstrap")
-async def bootstrap():
+async def bootstrap(project_id: str | None = None, history_limit: int | None = Query(default=None, ge=1, le=200)):
     await asyncio.to_thread(_library.recover_pending_metadata_deletions)
     has_project_history = (any(_library._path("revisions", "projects").glob("*"))
                            or any(_library._path(".trash", "projects").glob("*")))
@@ -304,8 +306,17 @@ async def bootstrap():
         if exc.status_code != 409:
             raise
         cleanup = {"cleanup_pending": True, "deferred": True, "errors": []}
-    return {**{kind: _library.list(kind) for kind in _KINDS},
-            "generations": _library.list_generations(), "catalog": models,
+    def read_library():
+        records = {kind: _library.list(kind) for kind in _KINDS}
+        if isinstance(history_limit, int):
+            selected = next((p["id"] for p in records["projects"] if p["id"] == project_id),
+                            records["projects"][0]["id"] if records["projects"] else None)
+            page = _library.generation_page(project_id=selected, limit=history_limit)
+            records.update(generations=page["items"], history_page={**page, "items": [], "project_id": selected})
+        else:
+            records["generations"] = _library.list_generations()
+        return records
+    return {**await asyncio.to_thread(read_library), "catalog": models,
             "piece_test_templates": copy.deepcopy(composition.TEST_TEMPLATES),
             "catalog_error": catalog_error, "status": await status(), "storage_cleanup": cleanup}
 
@@ -946,8 +957,14 @@ async def interrupt():
 
 
 @anima_studio_router.get("/generations")
-async def generations(project_id: str | None = None, status: str | None = None):
-    return _library.list_generations(project_id=project_id, status=status)
+async def generations(project_id: str | None = None, status: str | None = None,
+                      limit: int | None = Query(default=None, ge=1, le=200), cursor: str | None = None):
+    try:
+        if isinstance(limit, int):
+            return await asyncio.to_thread(_library.generation_page, project_id, status, limit, cursor)
+        return await asyncio.to_thread(_library.list_generations, project_id=project_id, status=status)
+    except (ValueError, OSError) as exc:
+        raise HTTPException(400, str(exc)) from exc
 
 
 @anima_studio_router.get("/generations/{asset_id}")

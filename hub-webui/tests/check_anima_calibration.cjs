@@ -166,7 +166,7 @@ function harness() {
         const payload=JSON.parse(options.body),saved={...payload,id:payload.id||`style-${saves.length+1}`,revision:1};
         saves.push(saved);database.styles.push(saved);return response(saved);
       }
-      if(url.endsWith('/bootstrap'))return response(database);
+      if(url.split('?')[0].endsWith('/bootstrap'))return response(database);
       if(url.includes('/generations/'))return response(database.generations.find(g=>url.endsWith('/'+g.id)));
       return response(database.generations);
     }});

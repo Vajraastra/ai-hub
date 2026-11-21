@@ -536,6 +536,35 @@ class ApiChecks(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(cleaned["cleanup_pending"])
         self.assertFalse((self.store.root / "history" / f'{image["id"]}.json').exists())
 
+    async def test_explicit_orphan_cleanup_scans_without_pending_records(self):
+        self.assertFalse(self.storage.has_pending())
+        with patch.object(self.storage, "maintain", return_value={"cleanup_pending": False}) as maintain:
+            status, _ = await self.request("POST", "/storage/cleanup", {"include_orphans": True})
+            self.assertEqual(status, 200)
+            maintain.assert_called_once_with(include_orphans=True)
+        with patch.object(self.storage, "maintain") as maintain, patch.object(
+                routes._comfy, "_get", AsyncMock(return_value={"queue_running": [1], "queue_pending": []})):
+            status, result = await self.request("POST", "/storage/cleanup", {"include_orphans": True})
+            self.assertEqual(status, 200)
+            self.assertTrue(result["deferred"])
+            maintain.assert_not_called()
+
+    async def test_paginated_bootstrap_and_history_keep_project_scope(self):
+        for project in (self.one, self.two):
+            for _ in range(3):
+                self.store.save_generation({"project_id": project["id"]}, png())
+        status, boot = await self.request("GET", "/bootstrap", project_id=self.two["id"], history_limit=2)
+        self.assertEqual(status, 200)
+        self.assertEqual(len(boot["generations"]), 2)
+        self.assertTrue(all(r["project_id"] == self.two["id"] for r in boot["generations"]))
+        status, page = await self.request("GET", "/generations", project_id=self.two["id"], limit=2,
+                                          cursor=boot["history_page"]["next_cursor"])
+        self.assertEqual(status, 200)
+        self.assertEqual(len(page["items"]), 1)
+        self.assertIsNone(page["next_cursor"])
+        status, _ = await self.request("GET", "/generations", limit=0)
+        self.assertEqual(status, 422)
+
     async def test_malformed_backend_queue_never_authorizes_file_cleanup(self):
         image = self.store.save_generation({"project_id": self.one["id"], "category": "characters"}, png())
         self.store.delete_generation(image["id"])
@@ -547,6 +576,55 @@ class ApiChecks(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(result["cleanup_pending"])
                 self.assertTrue(result["deferred"])
                 self.assertTrue(index.exists())
+
+    async def test_project_edits_wait_until_generated_image_is_saved(self):
+        gate = asyncio.Event()
+
+        async def blocked(*args, **kwargs):
+            await gate.wait()
+            return await self.render(*args, **kwargs)
+
+        changed = {**self.one, "categories": ["backgrounds"]}
+        with patch.object(routes.pipeline, "generate", blocked):
+            status, job = await self.request("POST", "/generate", self.payload())
+            self.assertEqual(status, 200)
+            status, response = await self.request("POST", "/projects", changed)
+            self.assertEqual(status, 409, response)
+            self.assertIn("en curso", response["detail"])
+            self.assertEqual(self.store.get("projects", self.one["id"]), self.one)
+            status, _ = await self.request("POST", "/projects", {**self.two, "name": "Other project"})
+            self.assertEqual(status, 200)
+            gate.set()
+            result = await self.finish(job["job_id"])
+            await asyncio.gather(*list(routes._tasks))
+            await asyncio.sleep(0)
+        self.assertEqual(result["category"], "characters")
+        self.assertTrue(self.store.image_path(result["id"]).is_file())
+        status, response = await self.request("POST", "/projects", changed)
+        self.assertEqual(status, 200, response)
+        self.assertEqual(response["categories"], ["backgrounds"])
+
+    async def test_project_edit_is_blocked_during_preparation_and_released_on_failure(self):
+        gate, started = asyncio.Event(), asyncio.Event()
+
+        async def unavailable():
+            started.set()
+            await gate.wait()
+            return False
+
+        changed = {**self.one, "categories": ["backgrounds"]}
+        with patch.object(routes._comfy, "health_check", unavailable):
+            request = asyncio.create_task(self.request("POST", "/generate", self.payload()))
+            try:
+                await asyncio.wait_for(started.wait(), 5)
+                status, response = await self.request("POST", "/projects", changed)
+                self.assertEqual(status, 409, response)
+            finally:
+                gate.set()
+                status, response = await request
+            self.assertEqual(status, 503, response)
+        status, response = await self.request("POST", "/projects", changed)
+        self.assertEqual(status, 200, response)
 
     async def test_background_reservation_survives_http_response(self):
         gate = asyncio.Event()
