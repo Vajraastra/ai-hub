@@ -4,6 +4,28 @@ Abre `Anima - modular img2img + SnapRef + Vault.json` desde la Biblioteca de Com
 
 ## Crear datasets de imágenes
 
+### Dataset - Preparar imágenes (modular)
+
+Abre **Dataset - Preparar imágenes** para preparar una imagen o una carpeta entera. Cada paso tiene su propio interruptor; lo apagado no se ejecuta (BiRefNet y Z-Image ni se cargan).
+
+1. **Fuente.** *Imagen única* usa el archivo subido. *Carpeta* recorre la ruta indicada: deja el índice en 0 con control `increment` y pon en **Batch count** el total que muestra el nodo de avance. Cada ejecución procesa la siguiente imagen y guarda con su nombre original; si pasas del total, vuelve a empezar.
+2. **Quitar fondo** con BiRefNet.
+3. **Ajustar medidas.** Tamaño exacto (832 × 1248 de inicio). *Contener* deja margen, *Cubrir y recortar* llena el lienzo. *Encuadrar al sujeto* recorta primero al contorno visible.
+4. **Fondo nuevo.** Escribe un prompt por línea (o indica un `.txt`). *Aleatorio* elige por semilla; *En orden* usa semilla mod nº de prompts, con control `increment` o enlazando el `indice` de la fuente. Z-Image Turbo genera el fondo al tamaño ya ajustado y solo reemplaza lo transparente. Si no quitas el fondo, rellena únicamente los márgenes del lienzo.
+5. **Guardar.** PNG en `output/<subcarpeta>` (inicial `datasets/preparadas`). Las zonas vacías se rellenan con `#RRGGBB` o quedan con alfa si escribes `transparente`. El prompt del fondo va en los metadatos del PNG (`aihub_fondo`). La carpeta resultante sirve de origen para **Dataset - Describir carpeta**.
+
+El ajuste de medidas va antes del fondo nuevo para que el fondo se genere al tamaño final y no haya bandas de color. Reinicia ComfyUI si ya estaba abierto al instalar los nodos.
+
+### Dataset - Quitar fondo y ajustar lienzo (simple)
+
+Abre **Dataset - Quitar fondo y ajustar lienzo** para preparar un PNG antes de describirlo.
+
+1. Sube la imagen y deja **BiRefNet** activo para quitar el fondo. Selecciona **Conservar** para ampliar solo el lienzo con la imagen original.
+2. Fija ancho y alto en píxeles. El ajuste inicial es **832 × 1248**. La imagen se escala proporcionalmente para caber centrada, y el margen reserva espacio a cada lado como porcentaje del lienzo.
+3. Indica un color `#RRGGBB` para una salida RGB o escribe `transparente` para guardar con alfa. Pulsa **Ejecutar**. Los PNG quedan en `output/datasets/preparadas`, carpeta que puedes usar como origen en el siguiente workflow.
+
+El lienzo se amplía con color o transparencia. La operación es individual y reutiliza el peso local `birefnet.safetensors`. Reinicia ComfyUI si ya estaba abierto al instalar el nodo.
+
 Abre **Dataset - Describir carpeta** en la Biblioteca de ComfyUI.
 
 1. Pega la ruta completa en **Carpeta origen** y elige **Descripción LLM** para frases de Qwen3-VL o **Etiquetas WD** para etiquetas de WD/EVA02.
