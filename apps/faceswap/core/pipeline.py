@@ -19,6 +19,7 @@ from typing import Callable
 
 from .comfy_client import ComfyClient, ComfyError
 from . import nsfw
+from . import harmonize
 
 DATA_DIR = Path(__file__).parent.parent / "data"
 HISTORY_DIR = DATA_DIR / "history"
@@ -63,6 +64,9 @@ class SwapParams:
     # no se hardcodea un nombre que puede no existir en este equipo.
     mask_bbox_model: str = ""
     mask_sam_model: str = ""
+    # Armonización de color (post-proceso CPU, ver harmonize.py). 0 = apagada.
+    harmonize_strength: float = 0.6
+    harmonize_mode: str = "color"      # "color" (L,a,b) | "luma" (solo brillo)
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -71,6 +75,7 @@ class SwapParams:
 
 RESULT_NODE = "20"
 REENACT_NODE = "21"
+MASK_NODE = "22"      # máscara del MaskHelper, para armonizar y reaplicar desde historial
 
 # Fallbacks si la ruta no resolvió modelos desde ComfyUI (last resort).
 MASK_BBOX_MODEL = "bbox/face_yolov8s.pt"
@@ -166,6 +171,9 @@ def build_workflow(p: SwapParams, scene_ref: str, donor_refs: list[str]) -> dict
             "sigma_factor": p.mask_sigma,
         }}
         final = ["10", 0]
+        wf["23"] = {"class_type": "MaskToImage", "inputs": {"mask": ["10", 1]}}
+        wf[MASK_NODE] = {"class_type": "SaveImage", "inputs": {
+            "images": ["23", 0], "filename_prefix": "faceswap_mask"}}
 
     wf[RESULT_NODE] = {"class_type": "SaveImage", "inputs": {
         "images": final, "filename_prefix": "faceswap_result"}}
@@ -232,12 +240,29 @@ async def generate(
     if REENACT_NODE in outputs:
         reenact = await comfy.get_output_image(outputs[REENACT_NODE])
 
+    mask = None
+    if MASK_NODE in outputs:
+        mask = await comfy.get_output_image(outputs[MASK_NODE])
+
     phase("save")
     run_dir = HISTORY_DIR / run_id
     run_dir.mkdir(parents=True, exist_ok=True)
     (run_dir / "scene.png").write_bytes(scene_bytes)
     (run_dir / "donor.png").write_bytes(donor_list[0])
-    (run_dir / "result.png").write_bytes(result)
+    (run_dir / "raw.png").write_bytes(result)      # sin armonizar: base para reaplicar
+    if mask:
+        (run_dir / "mask.png").write_bytes(mask)
+    final = result
+    if params.harmonize_strength > 0:
+        phase("harmonize")
+        try:
+            final = harmonize.harmonize_bytes(scene_bytes, result, mask,
+                                              params.harmonize_strength, params.harmonize_mode)
+        except Exception as e:              # el color es un extra: nunca tumba el swap
+            final = result
+            params.harmonize_strength = 0.0
+            print(f"[faceswap] armonización omitida: {e}")
+    (run_dir / "result.png").write_bytes(final)
     if reenact:
         (run_dir / "reenact.png").write_bytes(reenact)
     meta = {
@@ -257,7 +282,7 @@ async def generate(
 # Historial
 # ═══════════════════════════════════════════════════════════════════════════
 
-IMAGE_KINDS = ("result", "scene", "donor", "reenact")
+IMAGE_KINDS = ("result", "raw", "mask", "scene", "donor", "reenact")
 
 
 def list_history() -> list[dict]:
@@ -295,6 +320,27 @@ def history_image(run_id: str, kind: str = "result") -> Path:
     if not p.exists():
         raise PipelineError(f"{kind} no existe en el run {run_id}")
     return p
+
+
+def reharmonize(run_id: str, strength: float, mode: str) -> dict:
+    """Reaplica la armonización sobre el swap sin armonizar del historial (sin GPU)."""
+    d = _run_dir(run_id)
+    raw, scene = d / "raw.png", d / "scene.png"
+    if not raw.exists() or not scene.exists():
+        raise PipelineError("este run es anterior a la armonización: no guarda la imagen base")
+    if mode not in harmonize.MODES:
+        raise PipelineError(f"modo inválido: {mode}")
+    strength = max(0.0, min(1.0, float(strength)))
+    mask_f = d / "mask.png"
+    out = harmonize.harmonize_bytes(
+        scene.read_bytes(), raw.read_bytes(),
+        mask_f.read_bytes() if mask_f.exists() else None, strength, mode)         if strength > 0 else raw.read_bytes()
+    (d / "result.png").write_bytes(out)
+    meta = json.loads((d / "meta.json").read_text(encoding="utf-8"))
+    meta["params"]["harmonize_strength"] = strength
+    meta["params"]["harmonize_mode"] = mode
+    (d / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
+    return meta
 
 
 def history_dir(run_id: str) -> tuple[Path, Path]:

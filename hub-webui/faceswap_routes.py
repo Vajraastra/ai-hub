@@ -183,6 +183,8 @@ class RunBody(BaseModel):
     mask_blur: int = 12
     mask_dilation: int = 0
     mask_sigma: float = 1.0
+    harmonize_strength: float = 0.6
+    harmonize_mode: str = "color"
     # control del filtro NSFW para este run (se persiste en la config del módulo)
     nsfw_enabled: bool = True
     nsfw_threshold: float = nsfw.DEFAULT_THRESHOLD
@@ -312,6 +314,20 @@ async def history_image(run_id: str, kind: str = "result"):
         return FileResponse(pipeline.history_image(run_id, kind))
     except PipelineError as e:
         raise HTTPException(404, str(e))
+
+
+class HarmonizeBody(BaseModel):
+    strength: float = 0.6
+    mode: str = "color"
+
+
+@faceswap_router.post("/history/{run_id}/harmonize")
+async def history_harmonize(run_id: str, body: HarmonizeBody):
+    """Reaplica el color con otra fuerza sobre el swap guardado. CPU, no usa ComfyUI."""
+    try:
+        return await asyncio.to_thread(pipeline.reharmonize, run_id, body.strength, body.mode)
+    except PipelineError as e:
+        raise HTTPException(400, str(e))
 
 
 @faceswap_router.post("/history/{run_id}/reveal")

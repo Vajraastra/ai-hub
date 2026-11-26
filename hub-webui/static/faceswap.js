@@ -146,7 +146,8 @@ setupDrop("dropMeasure", "measure");
 /* ── sliders con valor visible ─────────────────────────────────────────── */
 [["optEyes", "vEyes"], ["optMouth", "vMouth"], ["optCrop", "vCrop"],
  ["optRestoreVis", "vRestoreVis"], ["optMaskBlur", "vMaskBlur"],
- ["optMaskDilation", "vMaskDilation"], ["optMaskSigma", "vMaskSigma"]].forEach(([sl, lb]) => {
+ ["optMaskDilation", "vMaskDilation"], ["optMaskSigma", "vMaskSigma"],
+ ["optHarmonize", "vHarmonize"]].forEach(([sl, lb]) => {
   $(sl).addEventListener("input", () => { $(lb).textContent = $(sl).value; });
 });
 $("nsfwThreshold").addEventListener("input", () => {
@@ -172,7 +173,7 @@ function setBusy(busy) {
 }
 
 const PHASES = { queued: "en cola", upload: "subiendo fotos",
-                 render: "procesando", save: "guardando" };
+                 render: "procesando", harmonize: "armonizando color", save: "guardando" };
 
 async function runSwap() {
   const donors = [images.donor0, images.donor1, images.donor2].filter(Boolean);
@@ -198,6 +199,8 @@ async function runSwap() {
     mask_blur: parseInt($("optMaskBlur").value, 10),
     mask_dilation: parseInt($("optMaskDilation").value, 10),
     mask_sigma: parseFloat($("optMaskSigma").value),
+    harmonize_strength: parseFloat($("optHarmonize").value),
+    harmonize_mode: $("optHarmonizeMode").value,
     nsfw_enabled: $("nsfwEnabled").checked,
     nsfw_threshold: parseFloat($("nsfwThreshold").value),
   };
@@ -323,6 +326,21 @@ function selectView(kind) {
 }
 document.querySelectorAll("#viewTabs button").forEach((b) =>
   b.addEventListener("click", () => selectView(b.dataset.kind)));
+/* reaplicar el color sobre el run abierto (CPU, instantáneo) */
+let harmTimer = null;
+function reharmonize() {
+  clearTimeout(harmTimer);
+  harmTimer = setTimeout(async () => {
+    if (!currentRun) return;
+    try {
+      await api(`/history/${currentRun}/harmonize`, { method: "POST", body: JSON.stringify({
+        strength: parseFloat($("optHarmonize").value), mode: $("optHarmonizeMode").value }) });
+      selectView("result");
+    } catch (e) { $("phasePill").textContent = "color: " + e.message; }
+  }, 250);
+}
+$("optHarmonize").addEventListener("change", reharmonize);
+$("optHarmonizeMode").addEventListener("change", reharmonize);
 $("btnReveal").addEventListener("click", () =>
   api(`/history/${currentRun}/reveal`, { method: "POST" }).catch((e) => alert(e.message)));
 

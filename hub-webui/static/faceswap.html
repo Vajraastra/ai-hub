@@ -231,6 +231,14 @@
             <p class="dim" style="margin:2px 0 0">Qué tan suave es el desvanecido dentro de esa franja. Subilo si el borde sigue notándose aunque el ancho ya esté alto.</p>
           </div>
 
+          <label class="fld">Armonizar color del rostro</label>
+          <div class="slider-row"><input type="range" id="optHarmonize" min="0" max="1" step="0.05" value="0.6"><span class="v" id="vHarmonize">0.6</span></div>
+          <select id="optHarmonizeMode">
+            <option value="color">Color y brillo</option>
+            <option value="luma">Solo brillo</option>
+          </select>
+          <p class="dim" style="margin:2px 0 8px">Acerca el tono de la cara nueva al de la cara original de la foto (cuello, luz, temperatura). 0 = apagado. Si ya hay un resultado, al mover el control se reaplica al instante, sin volver a procesar.</p>
+
           <label class="chk"><input type="checkbox" id="optRestore" checked>
             Restaurar rostro (GFPGAN — nitidez; bajá la visibilidad si queda plástico)</label>
           <div id="restoreOpts">
@@ -299,6 +307,7 @@
           </h2>
           <div class="view-tabs" id="viewTabs" style="display:none">
             <button class="ghost sel" data-kind="result">Resultado</button>
+            <button class="ghost" data-kind="raw" id="tabRaw">Sin armonizar</button>
             <button class="ghost" data-kind="scene">Escena</button>
             <button class="ghost" data-kind="donor">Donante</button>
             <button class="ghost" data-kind="reenact" id="tabReenact">Donante reanimado</button>
