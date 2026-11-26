@@ -31,10 +31,30 @@
       color:var(--text-dim); padding:10px 16px; font-size:13px; cursor:pointer; }
     .tab.active { color:var(--text-primary); border-bottom-color:var(--accent-purple); }
 
-    .page { display:none; padding:20px; max-width:1360px; }
+    .page { display:none; padding:16px 20px; }
     .page.active { display:block; }
-    .grid2 { display:grid; grid-template-columns:420px 1fr; gap:16px; align-items:start; }
-    @media (max-width:1080px){ .grid2 { grid-template-columns:1fr; } }
+    /* entradas | resultado (ocupa lo que sobra) | ajustes */
+    .grid3 { display:grid; gap:16px; align-items:start;
+      grid-template-columns:minmax(300px,360px) minmax(0,1fr) minmax(320px,400px); }
+    .col-view { position:sticky; top:8px; }
+    #resultImg { max-height:calc(100vh - 250px); width:auto; max-width:100%; margin:0 auto;
+      object-fit:contain; background:#101014; }
+    @media (max-width:1280px){
+      .grid3 { grid-template-columns:minmax(280px,340px) minmax(0,1fr); }
+      .col-opt { grid-column:1 / -1; display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr));
+        gap:12px; align-items:start; }
+    }
+    @media (max-width:820px){ .grid3 { grid-template-columns:1fr; } .col-view { position:static; } }
+
+    details.sect { background:var(--bg-card); border:1px solid var(--border); border-radius:8px;
+      margin-bottom:10px; }
+    details.sect > summary { cursor:pointer; padding:11px 16px; font-size:13px; font-weight:600;
+      color:var(--text-primary); list-style:none; display:flex; align-items:center; gap:8px; }
+    details.sect > summary::-webkit-details-marker { display:none; }
+    details.sect > summary::before { content:"▸"; color:var(--text-dim); font-size:11px; }
+    details.sect[open] > summary::before { content:"▾"; }
+    details.sect .hintsum { margin-left:auto; font-weight:400; font-size:11px; color:var(--text-dim); }
+    .sect-body { padding:0 16px 14px; }
 
     .card { background:var(--bg-card); border:1px solid var(--border);
       border-radius:8px; padding:16px 18px; margin-bottom:16px; }
@@ -154,8 +174,8 @@
   <!-- ── Generar ─────────────────────────────────────────────────────── -->
   <div class="page active" id="page-gen">
     <div id="statusBanner"></div>
-    <div class="grid2">
-      <div><!-- columna izquierda: entradas + opciones -->
+    <div class="grid3">
+      <div class="col-in"><!-- A: entradas + acción -->
         <div class="run-bar">
           <button class="act" id="btnRun" style="width:100%">Hacer el swap</button>
           <button class="ghost" id="btnInterrupt" style="width:100%;margin-top:8px;display:none">Cancelar</button>
@@ -167,9 +187,9 @@
             <div class="progress"><div id="progressBar"></div></div>
           </div>
         </div>
-        <div class="card">
+<div class="card">
           <h2>Fotos</h2>
-          <div class="drop" id="dropScene" style="min-height:150px">
+          <div class="drop" id="dropScene" style="min-height:240px">
             <button class="clear">✕</button>
             <span class="ttl">Escena (destino)</span>
             <span class="hint">La foto real: aporta pose, expresión y fondo.<br>Clic o arrastrá una imagen.</span>
@@ -199,21 +219,36 @@
           <p class="dim" style="margin-top:6px">Con el reenactment apagado, el donante solo aporta la identidad — la pose y la expresión salen de la escena. Varias fotos frontales promedian un embedding más estable.</p>
         </div>
 
+      </div>
+
+      <div class="col-view"><!-- B: resultado grande -->
         <div class="card">
-          <h2>Opciones</h2>
-          <label class="chk"><input type="checkbox" id="optReenact">
-            Reenactment con LivePortrait — <b>solo</b> si la pose del donante no casa con la escena (retrato formal). En shots en vivo dejalo apagado: deforma la expresión.</label>
-
-          <div id="reenactOpts" style="display:none">
-            <label class="fld">Ojos (retargeting)</label>
-            <div class="slider-row"><input type="range" id="optEyes" min="0" max="1" step="0.01" value="0"><span class="v" id="vEyes">0</span></div>
-            <label class="fld">Boca (retargeting)</label>
-            <div class="slider-row"><input type="range" id="optMouth" min="0" max="1" step="0.01" value="0"><span class="v" id="vMouth">0</span></div>
-            <label class="fld">Crop factor (recorte de cara del donante)</label>
-            <div class="slider-row"><input type="range" id="optCrop" min="1.5" max="2.5" step="0.1" value="1.7"><span class="v" id="vCrop">1.7</span></div>
+          <h2>Resultado <span class="spacer"></span>
+            <button class="ghost" id="btnReveal" style="display:none">📂 Abrir carpeta</button>
+          </h2>
+          <div class="view-tabs" id="viewTabs" style="display:none">
+            <button class="ghost sel" data-kind="result">Resultado</button>
+            <button class="ghost" data-kind="raw" id="tabRaw">Sin armonizar</button>
+            <button class="ghost" data-kind="scene">Escena</button>
+            <button class="ghost" data-kind="donor">Donante</button>
+            <button class="ghost" data-kind="reenact" id="tabReenact">Donante reanimado</button>
           </div>
+          <img id="resultImg" style="display:none">
+          <p class="dim" id="resultEmpty">Cargá la escena y al menos una foto de donante, y dale a «Hacer el swap».</p>
+        </div>
+        <div class="card">
+          <h2>Generaciones <span class="spacer"></span>
+            <span class="dim" id="genCount"></span>
+          </h2>
+          <div class="genstrip" id="genStrip"></div>
+          <p class="dim" id="genEmpty">Cada swap se guarda acá para comparar iteraciones. Clic en una miniatura para verla arriba.</p>
+        </div>
+      </div>
 
-          <label class="chk"><input type="checkbox" id="optMask" checked>
+      <div class="col-opt"><!-- C: ajustes en secciones plegables -->
+        <details class="sect" open>
+          <summary>Fundido del rostro <span class="hintsum">costura</span></summary>
+          <div class="sect-body"><label class="chk"><input type="checkbox" id="optMask" checked>
             Fundido del rostro — mezcla la cara nueva con la foto respetando pelo y bordes (menos «pegote»)</label>
           <div id="maskOpts">
             <p class="dim" style="margin:2px 0 8px">Ajustá estos si se ve el <b>borde</b> donde termina el rostro nuevo y empieza la foto (la «costura»).</p>
@@ -231,7 +266,11 @@
             <p class="dim" style="margin:2px 0 0">Qué tan suave es el desvanecido dentro de esa franja. Subilo si el borde sigue notándose aunque el ancho ya esté alto.</p>
           </div>
 
-          <label class="fld">Armonizar color del rostro</label>
+          </div>
+        </details>
+        <details class="sect" open>
+          <summary>Color y restauración <span class="hintsum">tono · nitidez</span></summary>
+          <div class="sect-body"><label class="fld">Armonizar color del rostro</label>
           <div class="slider-row"><input type="range" id="optHarmonize" min="0" max="1" step="0.05" value="0.6"><span class="v" id="vHarmonize">0.6</span></div>
           <select id="optHarmonizeMode">
             <option value="color">Color y brillo</option>
@@ -246,8 +285,27 @@
             <div class="slider-row"><input type="range" id="optRestoreVis" min="0.1" max="1" step="0.05" value="0.8"><span class="v" id="vRestoreVis">0.8</span></div>
           </div>
 
-          <details class="adv">
-            <summary>Avanzado</summary>
+          </div>
+        </details>
+        <details class="sect">
+          <summary>Reenactment (LivePortrait) <span class="hintsum">raro</span></summary>
+          <div class="sect-body"><label class="chk"><input type="checkbox" id="optReenact">
+            Reenactment con LivePortrait — <b>solo</b> si la pose del donante no casa con la escena (retrato formal). En shots en vivo dejalo apagado: deforma la expresión.</label>
+
+          <div id="reenactOpts" style="display:none">
+            <label class="fld">Ojos (retargeting)</label>
+            <div class="slider-row"><input type="range" id="optEyes" min="0" max="1" step="0.01" value="0"><span class="v" id="vEyes">0</span></div>
+            <label class="fld">Boca (retargeting)</label>
+            <div class="slider-row"><input type="range" id="optMouth" min="0" max="1" step="0.01" value="0"><span class="v" id="vMouth">0</span></div>
+            <label class="fld">Crop factor (recorte de cara del donante)</label>
+            <div class="slider-row"><input type="range" id="optCrop" min="1.5" max="2.5" step="0.1" value="1.7"><span class="v" id="vCrop">1.7</span></div>
+          </div>
+
+          </div>
+        </details>
+        <details class="sect">
+          <summary>Avanzado <span class="hintsum">caras, modelos</span></summary>
+          <div class="sect-body">
             <div class="row">
               <div>
                 <label class="fld">Índice de cara en escena</label>
@@ -264,11 +322,11 @@
             <select id="optSwapModel"></select>
             <label class="fld">Comando de expresión (nodo AdvancedLivePortrait)</label>
             <textarea id="optCommand" rows="2" placeholder="vacío = copiar la expresión de la escena tal cual"></textarea>
-          </details>
-        </div>
-
-        <div class="card">
-          <h2>Corrector del modelo de filtrado <span class="spacer"></span>
+          </div>
+        </details>
+        <details class="sect">
+          <summary>Corrector del modelo de filtrado <span class="hintsum">tolerancia</span></summary>
+          <div class="sect-body"><h2 style="margin-top:0">Estado <span class="spacer"></span>
             <label class="chk" style="margin:0"><input type="checkbox" id="nsfwEnabled" checked> activo</label>
           </h2>
           <p class="dim" style="margin-bottom:8px">ReActor trae un modelo de filtrado que descarta la foto (y devuelve un cuadro negro) cuando la marca como sensible. En fotografía deportiva/de eventos ese modelo se equivoca seguido (falsos positivos: shorts, traje de baño, hombros descubiertos). Este corrector ajusta cuánto le hacés caso: subí la tolerancia hasta que deje de marcar tus fotos legítimas.</p>
@@ -297,31 +355,7 @@
             <span class="dim" id="patchStatus"></span>
           </div>
         </div>
-
-      </div>
-
-      <div><!-- columna derecha: resultado -->
-        <div class="card">
-          <h2>Resultado <span class="spacer"></span>
-            <button class="ghost" id="btnReveal" style="display:none">📂 Abrir carpeta</button>
-          </h2>
-          <div class="view-tabs" id="viewTabs" style="display:none">
-            <button class="ghost sel" data-kind="result">Resultado</button>
-            <button class="ghost" data-kind="raw" id="tabRaw">Sin armonizar</button>
-            <button class="ghost" data-kind="scene">Escena</button>
-            <button class="ghost" data-kind="donor">Donante</button>
-            <button class="ghost" data-kind="reenact" id="tabReenact">Donante reanimado</button>
-          </div>
-          <img id="resultImg" style="display:none">
-          <p class="dim" id="resultEmpty">Cargá la escena y al menos una foto de donante, y dale a «Hacer el swap».</p>
-        </div>
-        <div class="card">
-          <h2>Generaciones <span class="spacer"></span>
-            <span class="dim" id="genCount"></span>
-          </h2>
-          <div class="genstrip" id="genStrip"></div>
-          <p class="dim" id="genEmpty">Cada swap se guarda acá para comparar iteraciones. Clic en una miniatura para verla arriba.</p>
-        </div>
+        </details>
       </div>
     </div>
   </div>
