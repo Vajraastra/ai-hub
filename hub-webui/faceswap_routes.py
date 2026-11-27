@@ -185,6 +185,8 @@ class RunBody(BaseModel):
     mask_sigma: float = 1.0
     harmonize_strength: float = 0.6
     harmonize_mode: str = "color"
+    texture_strength: float = 0.0
+    age_direction: int = 0
     # control del filtro NSFW para este run (se persiste en la config del módulo)
     nsfw_enabled: bool = True
     nsfw_threshold: float = nsfw.DEFAULT_THRESHOLD
@@ -234,7 +236,7 @@ async def _run_job(job: dict, params: SwapParams, scene: bytes, donors: list[byt
 async def run(body: RunBody):
     if any(j["status"] == "running" for j in _jobs.values()):
         raise HTTPException(409, "ya hay un swap en curso")
-    scene = _decode_data_uri(body.scene, "escena")
+    scene = _decode_data_uri(body.scene, "receptor")
     donor_uris = body.donors or ([body.donor] if body.donor else [])
     if not donor_uris:
         raise HTTPException(400, "falta la foto del donante")
@@ -245,7 +247,7 @@ async def run(body: RunBody):
 
     # ComfyUI tiene que estar arriba: si no, el error de la máscara sería confuso.
     if not await _comfy.health_check():
-        raise HTTPException(503, "ComfyUI no responde en :8188 — levantalo desde el hub")
+        raise HTTPException(503, "ComfyUI no responde en :8188 — arráncalo desde el hub")
 
     # Aplicar el estado del filtro NSFW elegido para este run (el nodo lo lee
     # del archivo de config en cada análisis).
@@ -319,13 +321,15 @@ async def history_image(run_id: str, kind: str = "result"):
 class HarmonizeBody(BaseModel):
     strength: float = 0.6
     mode: str = "color"
+    texture: float | None = None     # None = conservar la del run
 
 
 @faceswap_router.post("/history/{run_id}/harmonize")
 async def history_harmonize(run_id: str, body: HarmonizeBody):
-    """Reaplica el color con otra fuerza sobre el swap guardado. CPU, no usa ComfyUI."""
+    """Reaplica color y textura sobre el swap guardado. CPU, no usa ComfyUI."""
     try:
-        return await asyncio.to_thread(pipeline.reharmonize, run_id, body.strength, body.mode)
+        return await asyncio.to_thread(pipeline.reharmonize, run_id, body.strength,
+                                       body.mode, body.texture)
     except PipelineError as e:
         raise HTTPException(400, str(e))
 

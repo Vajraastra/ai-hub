@@ -192,11 +192,11 @@
           <h2>Fotos</h2>
           <div class="drop" id="dropScene" style="min-height:240px">
             <button class="clear">✕</button>
-            <span class="ttl">Escena (destino)</span>
-            <span class="hint">La foto real: aporta pose, expresión y fondo.<br>Clic, arrastra o pega (Ctrl+V).</span>
+            <span class="ttl">Receptor</span>
+            <span class="hint">La foto que recibe el rostro: aporta pose, expresión, pelo y fondo.<br>Clic, arrastra o pega (Ctrl+V).</span>
             <input type="file" accept="image/*" hidden>
           </div>
-          <label class="fld" style="margin-top:12px">Donante (rostro) — 1 obligatoria, hasta 3 para promediar identidad</label>
+          <label class="fld" style="margin-top:12px">Donantes — la identidad a transferir: 1 obligatoria, hasta 3 para promediarla</label>
           <div class="donor-grid">
             <div class="drop" id="dropDonor0">
               <button class="clear">✕</button>
@@ -217,7 +217,7 @@
               <input type="file" accept="image/*" hidden>
             </div>
           </div>
-          <p class="dim" style="margin-top:6px">Con el reenactment apagado, el donante solo aporta la identidad — la pose y la expresión salen de la escena. Varias fotos frontales promedian un embedding más estable.</p>
+          <p class="dim" style="margin-top:6px">Con el reenactment apagado, los donantes solo aportan la identidad; la pose y la expresión salen del receptor. Varias fotos frontales dan una identidad más estable.</p>
         </div>
 
       </div>
@@ -230,19 +230,19 @@
           <div class="view-tabs" id="viewTabs" style="display:none">
             <button class="ghost sel" data-kind="result">Resultado</button>
             <button class="ghost" data-kind="raw" id="tabRaw">Sin armonizar</button>
-            <button class="ghost" data-kind="scene">Escena</button>
+            <button class="ghost" data-kind="scene">Receptor</button>
             <button class="ghost" data-kind="donor">Donante</button>
             <button class="ghost" data-kind="reenact" id="tabReenact">Donante reanimado</button>
           </div>
           <img id="resultImg" style="display:none">
-          <p class="dim" id="resultEmpty">Cargá la escena y al menos una foto de donante, y dale a «Hacer el swap».</p>
+          <p class="dim" id="resultEmpty">Carga el receptor y al menos un donante, y presiona «Hacer el swap».</p>
         </div>
         <div class="card">
           <h2>Generaciones <span class="spacer"></span>
             <span class="dim" id="genCount"></span>
           </h2>
           <div class="genstrip" id="genStrip"></div>
-          <p class="dim" id="genEmpty">Cada swap se guarda acá para comparar iteraciones. Clic en una miniatura para verla arriba.</p>
+          <p class="dim" id="genEmpty">Cada swap se guarda aquí para comparar iteraciones. Clic en una miniatura para verla arriba.</p>
         </div>
       </div>
 
@@ -252,25 +252,25 @@
           <div class="sect-body"><label class="chk"><input type="checkbox" id="optMask" checked>
             Fundido del rostro — mezcla la cara nueva con la foto respetando pelo y bordes (menos «pegote»)</label>
           <div id="maskOpts">
-            <p class="dim" style="margin:2px 0 8px">Ajustá estos si se ve el <b>borde</b> donde termina el rostro nuevo y empieza la foto (la «costura»).</p>
+            <p class="dim" style="margin:2px 0 8px">Ajusta estos si se ve el <b>borde</b> donde termina el rostro nuevo y empieza la foto (la «costura»).</p>
 
             <label class="fld">Ancho del difuminado del borde</label>
             <div class="slider-row"><input type="range" id="optMaskBlur" min="0" max="48" step="1" value="12"><span class="v" id="vMaskBlur">12</span></div>
-            <p class="dim" style="margin:2px 0 8px">Qué tan ancha es la franja donde se mezclan la cara y la foto. Si se nota el borde, subilo: la transición se hace más gradual y disimula la costura.</p>
+            <p class="dim" style="margin:2px 0 8px">Qué tan ancha es la franja donde se mezclan la cara y la foto. Si se nota el borde, súbelo: la transición se hace más gradual y disimula la costura.</p>
 
             <label class="fld">Tamaño de la zona reemplazada</label>
             <div class="slider-row"><input type="range" id="optMaskDilation" min="-40" max="40" step="1" value="0"><span class="v" id="vMaskDilation">0</span></div>
-            <p class="dim" style="margin:2px 0 8px">Agranda (+) o achica (−) el área de cara que se reemplaza. Si la costura cae justo sobre el borde de la cara, agrandala para que la mezcla empiece más adentro, sobre piel pareja.</p>
+            <p class="dim" style="margin:2px 0 8px">Agranda (+) o achica (−) el área de cara que se reemplaza. Si la costura cae justo sobre el borde de la cara, agrándala para que la mezcla empiece más adentro, sobre piel pareja.</p>
 
             <label class="fld">Suavidad del difuminado</label>
             <div class="slider-row"><input type="range" id="optMaskSigma" min="0.2" max="3" step="0.1" value="1"><span class="v" id="vMaskSigma">1</span></div>
-            <p class="dim" style="margin:2px 0 0">Qué tan suave es el desvanecido dentro de esa franja. Subilo si el borde sigue notándose aunque el ancho ya esté alto.</p>
+            <p class="dim" style="margin:2px 0 0">Qué tan suave es el desvanecido dentro de esa franja. Súbelo si el borde sigue notándose aunque el ancho ya esté alto.</p>
           </div>
 
           </div>
         </details>
         <details class="sect" open>
-          <summary>Color y restauración <span class="hintsum">tono · nitidez</span></summary>
+          <summary>Color <span class="hintsum">tono</span></summary>
           <div class="sect-body"><label class="fld">Armonizar color del rostro</label>
           <div class="slider-row"><input type="range" id="optHarmonize" min="0" max="1" step="0.05" value="0.6"><span class="v" id="vHarmonize">0.6</span></div>
           <select id="optHarmonizeMode">
@@ -279,19 +279,34 @@
           </select>
           <p class="dim" style="margin:2px 0 8px">Acerca el tono de la cara nueva al de la cara original de la foto (cuello, luz, temperatura). 0 = apagado. Si ya hay un resultado, al mover el control se reaplica al instante, sin volver a procesar.</p>
 
+          </div>
+        </details>
+        <details class="sect" open>
+          <summary>Retoque del rostro <span class="hintsum">piel · nitidez · «edad»</span></summary>
+          <div class="sect-body">
+          <p class="dim" style="margin:2px 0 8px">Controles para casos puntuales. Con los valores por defecto el swap queda como siempre; tócalos solo si el resultado muestra el problema que describe cada uno.</p>
+
           <label class="chk"><input type="checkbox" id="optRestore" checked>
-            Restaurar rostro (GFPGAN — nitidez; bajá la visibilidad si queda plástico)</label>
+            Restaurar rostro (GFPGAN)</label>
           <div id="restoreOpts">
-            <label class="fld">Visibilidad de la restauración</label>
+            <label class="fld">Intensidad del restaurador</label>
             <div class="slider-row"><input type="range" id="optRestoreVis" min="0.1" max="1" step="0.05" value="0.8"><span class="v" id="vRestoreVis">0.8</span></div>
+            <p class="dim" style="margin:2px 0 8px">El restaurador afila la cara nueva, que el swapper genera a baja resolución. Muy alto, alisa la piel y la deja «de plástico», hace ver la cara más joven y puede convertir mechones borrosos en pelo inventado. <b>Bájalo</b> si ves piel de muñeco, cara aniñada o pelo que sale de la nada; apágalo si el receptor ya es nítido.</p>
           </div>
 
+          <label class="fld">Textura original de la piel</label>
+          <div class="slider-row"><input type="range" id="optTexture" min="0" max="1" step="0.05" value="0"><span class="v" id="vTexture">0</span></div>
+          <p class="dim" style="margin:2px 0 8px">Devuelve a la cara nueva los poros, el grano de la foto y las marcas finas del receptor; el color y la forma siguen siendo los del swap. Corrige la cara «retocada» que no casa con el resto de la foto (sobre todo en fotos con grano o compresión) y suaviza el efecto rejuvenecedor. 0 = apagado. Se reaplica al instante sobre el resultado abierto. Si ves sombras de los rasgos originales, bájalo.</p>
+
+          <label class="fld">«Edad»</label>
+          <div class="slider-row"><input type="range" id="optAge" min="-100" max="100" step="5" value="0"><span class="v" id="vAge">0</span></div>
+          <p class="dim" style="margin:2px 0 0">No cambia la edad de nadie: ajusta los rasgos que hacen que una cara <i>se perciba</i> más joven o mayor (redondez y lisura de la piel, marcas de expresión, firmeza del contorno). Útil cuando la mezcla de donante y receptor, o el restaurador, deja una cara que no corresponde con la persona. Valores positivos dan una cara más madura; negativos, más suave. 0 = apagado. Requiere volver a hacer el swap.</p>
           </div>
         </details>
         <details class="sect">
           <summary>Reenactment (LivePortrait) <span class="hintsum">raro</span></summary>
           <div class="sect-body"><label class="chk"><input type="checkbox" id="optReenact">
-            Reenactment con LivePortrait — <b>solo</b> si la pose del donante no casa con la escena (retrato formal). En shots en vivo dejalo apagado: deforma la expresión.</label>
+            Reenactment con LivePortrait — <b>solo</b> si la pose del donante no casa con el receptor (retrato formal). En fotos en vivo déjalo apagado: deforma la expresión.</label>
 
           <div id="reenactOpts" style="display:none">
             <label class="fld">Ojos (retargeting)</label>
@@ -309,7 +324,7 @@
           <div class="sect-body">
             <div class="row">
               <div>
-                <label class="fld">Índice de cara en escena</label>
+                <label class="fld">Índice de cara en el receptor</label>
                 <input type="text" id="optInputIdx" value="0">
               </div>
               <div>
@@ -322,7 +337,7 @@
             <label class="fld">Modelo de swap</label>
             <select id="optSwapModel"></select>
             <label class="fld">Comando de expresión (nodo AdvancedLivePortrait)</label>
-            <textarea id="optCommand" rows="2" placeholder="vacío = copiar la expresión de la escena tal cual"></textarea>
+            <textarea id="optCommand" rows="2" placeholder="vacío = copiar la expresión del receptor tal cual"></textarea>
           </div>
         </details>
         <details class="sect">
@@ -330,7 +345,7 @@
           <div class="sect-body"><h2 style="margin-top:0">Estado <span class="spacer"></span>
             <label class="chk" style="margin:0"><input type="checkbox" id="nsfwEnabled" checked> activo</label>
           </h2>
-          <p class="dim" style="margin-bottom:8px">ReActor trae un modelo de filtrado que descarta la foto (y devuelve un cuadro negro) cuando la marca como sensible. En fotografía deportiva/de eventos ese modelo se equivoca seguido (falsos positivos: shorts, traje de baño, hombros descubiertos). Este corrector ajusta cuánto le hacés caso: subí la tolerancia hasta que deje de marcar tus fotos legítimas.</p>
+          <p class="dim" style="margin-bottom:8px">ReActor trae un modelo de filtrado que descarta la foto (y devuelve un cuadro negro) cuando la marca como sensible. En fotografía deportiva/de eventos ese modelo se equivoca seguido (falsos positivos: shorts, traje de baño, hombros descubiertos). Este corrector ajusta cuánto caso se le hace: sube la tolerancia hasta que deje de marcar tus fotos legítimas.</p>
           <label class="fld">Tolerancia — más alta = corrige más el modelo (deja pasar más)</label>
           <div class="slider-row">
             <input type="range" id="nsfwThreshold" min="0.5" max="1" step="0.005" value="0.979">
@@ -340,7 +355,7 @@
 
           <details class="adv" style="margin-top:10px">
             <summary>Medir el modelo (calibrar sin swap)</summary>
-            <p class="dim" style="margin:8px 0">Subí una foto de cada tipo de prenda y mirá qué puntaje le pone el modelo. Poné la tolerancia por encima del puntaje más alto de tus casos legítimos — así todo lo demás pasa con margen. La foto no entra al pipeline de swap.</p>
+            <p class="dim" style="margin:8px 0">Sube una foto de cada tipo de prenda y revisa qué puntaje le pone el modelo. Pon la tolerancia por encima del puntaje más alto de tus casos legítimos — así todo lo demás pasa con margen. La foto no entra al pipeline de swap.</p>
             <div class="drop" id="dropMeasure" style="min-height:120px">
               <button class="clear">✕</button>
               <span class="ttl">Imagen a medir</span>

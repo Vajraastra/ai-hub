@@ -13,9 +13,9 @@ import tempfile
 import subprocess
 from pathlib import Path
 
-_APP = Path(__file__).resolve().parents[1]        # apps/faceswap
-_ROOT = _APP.parent.parent                          # raíz del repo
-_PY = _ROOT / "apps" / "comfyui" / "venv" / "Scripts" / "python.exe"
+from .comfy_runtime import APP as _APP, ROOT as _ROOT, comfy_python
+
+_PY = comfy_python()                                 # runtime compartido de ComfyUI
 _PROBE = _APP / "patches" / "nsfw_probe.py"
 _MODEL = _ROOT / "apps" / "comfyui" / "models" / "nsfw_detector" / "vit-base-nsfw-detector"
 
@@ -26,10 +26,10 @@ class MeasureError(Exception):
 
 def measure(data: bytes) -> dict:
     if not _PY.exists():
-        raise MeasureError("no encuentro el venv de ComfyUI (apps/comfyui/venv)")
+        raise MeasureError(f"no encuentro el Python de ComfyUI ({_PY})")
     if not _MODEL.exists():
-        raise MeasureError("el modelo NSFW aún no está descargado; corré un swap "
-                           "una vez (se auto-descarga) y reintentá")
+        raise MeasureError("el modelo NSFW aún no está descargado; haz un swap "
+                           "una vez (se descarga solo) y reintenta")
     tmp = None
     try:
         with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as f:

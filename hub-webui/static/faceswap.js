@@ -50,7 +50,7 @@ async function loadStatus() {
   if (!status.comfyui) {
     pill.textContent = "ComfyUI apagado";
     pill.className = "phase-pill bad";
-    banner.innerHTML = '<div class="banner err">ComfyUI no responde en :8188 — levantalo desde el hub (pestaña Aplicaciones) y recargá.</div>';
+    banner.innerHTML = '<div class="banner err">ComfyUI no responde en :8188 — arráncalo desde el hub (pestaña Aplicaciones) y recarga.</div>';
     return;
   }
   if (!status.nodes_ok) {
@@ -194,7 +194,7 @@ setupDrop("dropDonor2", "donor2");
 setupDrop("dropMeasure", "measure");
 
 /* Pegar (Ctrl+V): va a la zona bajo el puntero; si no, a la última usada;
-   si no, a la primera vacía (escena → donantes). */
+   si no, a la primera vacía (receptor → donantes). */
 document.addEventListener("paste", async (e) => {
   const t = e.target;
   if (t && (t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && t.type !== "file") || t.isContentEditable)) return;
@@ -212,7 +212,7 @@ document.addEventListener("paste", async (e) => {
 [["optEyes", "vEyes"], ["optMouth", "vMouth"], ["optCrop", "vCrop"],
  ["optRestoreVis", "vRestoreVis"], ["optMaskBlur", "vMaskBlur"],
  ["optMaskDilation", "vMaskDilation"], ["optMaskSigma", "vMaskSigma"],
- ["optHarmonize", "vHarmonize"]].forEach(([sl, lb]) => {
+ ["optHarmonize", "vHarmonize"], ["optTexture", "vTexture"], ["optAge", "vAge"]].forEach(([sl, lb]) => {
   $(sl).addEventListener("input", () => { $(lb).textContent = $(sl).value; });
 });
 $("nsfwThreshold").addEventListener("input", () => {
@@ -238,12 +238,12 @@ function setBusy(busy) {
 }
 
 const PHASES = { queued: "en cola", upload: "subiendo fotos",
-                 render: "procesando", harmonize: "armonizando color", save: "guardando" };
+                 render: "procesando", age: "ajustando «edad»", harmonize: "retocando color y piel", save: "guardando" };
 
 async function runSwap() {
   const donors = [images.donor0, images.donor1, images.donor2].filter(Boolean);
   if (!images.scene || !donors.length) {
-    alert("Faltan fotos: cargá la escena y al menos un donante.");
+    alert("Faltan fotos: carga el receptor y al menos un donante.");
     return;
   }
   const body = {
@@ -265,6 +265,8 @@ async function runSwap() {
     mask_dilation: parseInt($("optMaskDilation").value, 10),
     mask_sigma: parseFloat($("optMaskSigma").value),
     harmonize_strength: parseFloat($("optHarmonize").value),
+    texture_strength: parseFloat($("optTexture").value),
+    age_direction: parseInt($("optAge").value, 10),
     harmonize_mode: $("optHarmonizeMode").value,
     nsfw_enabled: $("nsfwEnabled").checked,
     nsfw_threshold: parseFloat($("nsfwThreshold").value),
@@ -314,7 +316,7 @@ async function refreshNsfwLast() {
 
 /* ── medir el modelo / reparar corrector ───────────────────────────────── */
 $("btnMeasure").addEventListener("click", async () => {
-  if (!images.measure) { alert("Cargá una imagen para medir."); return; }
+  if (!images.measure) { alert("Carga una imagen para medir."); return; }
   const el = $("measureResult");
   el.textContent = "midiendo…";
   try {
@@ -391,7 +393,7 @@ function selectView(kind) {
 }
 document.querySelectorAll("#viewTabs button").forEach((b) =>
   b.addEventListener("click", () => selectView(b.dataset.kind)));
-/* reaplicar el color sobre el run abierto (CPU, instantáneo) */
+/* reaplicar color y textura sobre el run abierto (CPU, instantáneo) */
 let harmTimer = null;
 function reharmonize() {
   clearTimeout(harmTimer);
@@ -399,13 +401,15 @@ function reharmonize() {
     if (!currentRun) return;
     try {
       await api(`/history/${currentRun}/harmonize`, { method: "POST", body: JSON.stringify({
-        strength: parseFloat($("optHarmonize").value), mode: $("optHarmonizeMode").value }) });
+        strength: parseFloat($("optHarmonize").value), mode: $("optHarmonizeMode").value,
+        texture: parseFloat($("optTexture").value) }) });
       selectView("result");
     } catch (e) { $("phasePill").textContent = "color: " + e.message; }
   }, 250);
 }
 $("optHarmonize").addEventListener("change", reharmonize);
 $("optHarmonizeMode").addEventListener("change", reharmonize);
+$("optTexture").addEventListener("change", reharmonize);
 $("btnReveal").addEventListener("click", () =>
   api(`/history/${currentRun}/reveal`, { method: "POST" }).catch((e) => alert(e.message)));
 

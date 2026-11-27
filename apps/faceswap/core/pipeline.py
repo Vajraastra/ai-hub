@@ -10,6 +10,8 @@ Ideogram donde el grafo es fijo y se templatea.
 Historial: apps/faceswap/data/history/<run_id>/ con las entradas (scene/donor),
 el resultado, el intermedio de LivePortrait si existe y meta.json.
 """
+import asyncio
+import io
 import json
 import shutil
 import datetime
@@ -20,6 +22,11 @@ from typing import Callable
 from .comfy_client import ComfyClient, ComfyError
 from . import nsfw
 from . import harmonize
+from . import texture
+from . import age
+
+import numpy as np
+from PIL import Image
 
 DATA_DIR = Path(__file__).parent.parent / "data"
 HISTORY_DIR = DATA_DIR / "history"
@@ -67,6 +74,10 @@ class SwapParams:
     # Armonización de color (post-proceso CPU, ver harmonize.py). 0 = apagada.
     harmonize_strength: float = 0.6
     harmonize_mode: str = "color"      # "color" (L,a,b) | "luma" (solo brillo)
+    # Textura original de la piel (post-proceso CPU, ver texture.py). 0 = apagada.
+    texture_strength: float = 0.0
+    # «Edad» (FRAN, ver age.py): años a sumar/restar a la edad estimada. 0 = apagado.
+    age_direction: int = 0
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -202,7 +213,7 @@ async def generate(
     if not donor_list:
         raise PipelineError("hace falta al menos una foto del donante")
     if not await comfy.health_check():
-        raise PipelineError("ComfyUI no responde en :8188 — levantalo desde el hub")
+        raise PipelineError("ComfyUI no responde en :8188 — arráncalo desde el hub")
 
     run_id = datetime.datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + \
         __import__("uuid").uuid4().hex[:4]
@@ -229,8 +240,8 @@ async def generate(
     if last.get("blocked"):
         raise PipelineError(
             f"El filtro NSFW bloqueó la foto (score {last.get('score')}, "
-            f"umbral {nsfw.get_config()['threshold']:.3f}). Subí el umbral con el "
-            f"slider — o apagá el filtro — y reintentá.")
+            f"umbral {nsfw.get_config()['threshold']:.3f}). Sube la tolerancia con el "
+            f"slider — o apaga el corrector — y reintenta.")
 
     if RESULT_NODE not in outputs:
         raise PipelineError("ComfyUI terminó sin producir el resultado "
@@ -244,24 +255,38 @@ async def generate(
     if MASK_NODE in outputs:
         mask = await comfy.get_output_image(outputs[MASK_NODE])
 
+    age_info = None
+    swap_only = None
+    if params.age_direction:
+        phase("age")
+        try:
+            swap_only = result
+            result, age_info = await asyncio.to_thread(
+                age.modify, result, mask, params.age_direction)
+        except age.AgeError as e:
+            raise PipelineError(f"no se pudo aplicar la «edad»: {e}")
+
     phase("save")
     run_dir = HISTORY_DIR / run_id
     run_dir.mkdir(parents=True, exist_ok=True)
     (run_dir / "scene.png").write_bytes(scene_bytes)
     (run_dir / "donor.png").write_bytes(donor_list[0])
     (run_dir / "raw.png").write_bytes(result)      # sin armonizar: base para reaplicar
+    if swap_only:
+        (run_dir / "swap.png").write_bytes(swap_only)  # antes de la «edad»
     if mask:
         (run_dir / "mask.png").write_bytes(mask)
     final = result
-    if params.harmonize_strength > 0:
+    if params.harmonize_strength > 0 or params.texture_strength > 0:
         phase("harmonize")
         try:
-            final = harmonize.harmonize_bytes(scene_bytes, result, mask,
-                                              params.harmonize_strength, params.harmonize_mode)
-        except Exception as e:              # el color es un extra: nunca tumba el swap
+            final = postprocess_bytes(scene_bytes, result, mask, params.harmonize_strength,
+                                      params.harmonize_mode, params.texture_strength)
+        except Exception as e:              # el retoque es un extra: nunca tumba el swap
             final = result
             params.harmonize_strength = 0.0
-            print(f"[faceswap] armonización omitida: {e}")
+            params.texture_strength = 0.0
+            print(f"[faceswap] post-proceso omitido: {e}")
     (run_dir / "result.png").write_bytes(final)
     if reenact:
         (run_dir / "reenact.png").write_bytes(reenact)
@@ -272,6 +297,7 @@ async def generate(
         "has_reenact": reenact is not None,
         "nsfw_score": last.get("score"),
         "donor_count": len(donor_refs),
+        "age_info": age_info,
     }
     (run_dir / "meta.json").write_text(
         json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -282,7 +308,7 @@ async def generate(
 # Historial
 # ═══════════════════════════════════════════════════════════════════════════
 
-IMAGE_KINDS = ("result", "raw", "mask", "scene", "donor", "reenact")
+IMAGE_KINDS = ("result", "raw", "swap", "mask", "scene", "donor", "reenact")
 
 
 def list_history() -> list[dict]:
@@ -322,8 +348,35 @@ def history_image(run_id: str, kind: str = "result") -> Path:
     return p
 
 
-def reharmonize(run_id: str, strength: float, mode: str) -> dict:
-    """Reaplica la armonización sobre el swap sin armonizar del historial (sin GPU)."""
+def postprocess_bytes(scene_png: bytes, raw_png: bytes, mask_png: bytes | None,
+                      harmonize_strength: float, harmonize_mode: str,
+                      texture_strength: float) -> bytes:
+    """Post-proceso CPU sobre el swap crudo: color (armonización) → textura de piel."""
+    raw_img = Image.open(io.BytesIO(raw_png)).convert("RGB")
+    swapped = np.asarray(raw_img)
+    scene = Image.open(io.BytesIO(scene_png)).convert("RGB")
+    if scene.size != raw_img.size:          # el receptor puede venir reescalado por ReActor
+        scene = scene.resize(raw_img.size, Image.LANCZOS)
+    scene = np.asarray(scene)
+    mask = None
+    if mask_png:
+        mimg = Image.open(io.BytesIO(mask_png)).convert("L").resize(raw_img.size, Image.BILINEAR)
+        mask = np.asarray(mimg, dtype=np.float32) / 255.0
+    else:
+        mask = harmonize.derive_mask(scene, swapped)
+    out = swapped
+    if harmonize_strength > 0:
+        out = harmonize.harmonize(scene, out, mask, harmonize_strength, harmonize_mode)
+    if texture_strength > 0:
+        out = texture.transfer(scene, out, mask, texture_strength)
+    buf = io.BytesIO()
+    Image.fromarray(out).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def reharmonize(run_id: str, strength: float, mode: str,
+                texture_strength: float | None = None) -> dict:
+    """Reaplica el post-proceso (color + textura) sobre el swap crudo del historial (sin GPU)."""
     d = _run_dir(run_id)
     raw, scene = d / "raw.png", d / "scene.png"
     if not raw.exists() or not scene.exists():
@@ -331,14 +384,21 @@ def reharmonize(run_id: str, strength: float, mode: str) -> dict:
     if mode not in harmonize.MODES:
         raise PipelineError(f"modo inválido: {mode}")
     strength = max(0.0, min(1.0, float(strength)))
-    mask_f = d / "mask.png"
-    out = harmonize.harmonize_bytes(
-        scene.read_bytes(), raw.read_bytes(),
-        mask_f.read_bytes() if mask_f.exists() else None, strength, mode)         if strength > 0 else raw.read_bytes()
-    (d / "result.png").write_bytes(out)
     meta = json.loads((d / "meta.json").read_text(encoding="utf-8"))
+    if texture_strength is None:
+        texture_strength = meta["params"].get("texture_strength", 0.0)
+    texture_strength = max(0.0, min(1.0, float(texture_strength)))
+    mask_f = d / "mask.png"
+    if strength > 0 or texture_strength > 0:
+        out = postprocess_bytes(scene.read_bytes(), raw.read_bytes(),
+                                mask_f.read_bytes() if mask_f.exists() else None,
+                                strength, mode, texture_strength)
+    else:
+        out = raw.read_bytes()
+    (d / "result.png").write_bytes(out)
     meta["params"]["harmonize_strength"] = strength
     meta["params"]["harmonize_mode"] = mode
+    meta["params"]["texture_strength"] = texture_strength
     (d / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
     return meta
 
