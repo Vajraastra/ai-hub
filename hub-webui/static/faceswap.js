@@ -97,6 +97,48 @@ function renderNsfwLast(last) {
 
 /* ── dropzones ─────────────────────────────────────────────────────────── */
 const images = { scene: null, donor0: null, donor1: null, donor2: null, measure: null }; // data URIs
+const zones = [];          // [{ zone, key, readFile }] en orden de prioridad para pegar
+let hoverZone = null;      // zona bajo el puntero
+let lastZone = null;       // última zona usada (clic, arrastre o pegado)
+
+function markTarget(entry) {
+  lastZone = entry;
+  zones.forEach((z) => z.zone.classList.toggle("target", z === entry));
+}
+
+/* Imagen arrastrada desde otra pestaña: a veces llega solo la URL, sin archivo. */
+async function fileFromUrl(url) {
+  if (!url || !/^(https?:|data:|blob:)/.test(url)) return null;
+  try {
+    const r = await fetch(url);
+    const blob = await r.blob();
+    return blob.type.startsWith("image/") ? blob : null;
+  } catch { return null; }   // CORS: el sitio no deja leerla desde aquí
+}
+
+function imageFromTransfer(dt) {
+  for (const f of dt.files || []) if (f.type.startsWith("image/")) return f;
+  for (const it of dt.items || []) {
+    if (it.kind === "file" && it.type.startsWith("image/")) return it.getAsFile();
+  }
+  return null;
+}
+
+function urlFromTransfer(dt) {
+  const uri = (dt.getData("text/uri-list") || "").split("\n").find((l) => l && !l.startsWith("#"));
+  if (uri) return uri.trim();
+  const html = dt.getData("text/html");
+  const m = html && html.match(/<img[^>]+src=["']([^"']+)/i);
+  if (m) return m[1];
+  const txt = (dt.getData("text/plain") || "").trim();
+  return /^https?:\/\/\S+$/.test(txt) ? txt : null;
+}
+
+async function readTransfer(dt, entry) {
+  const file = imageFromTransfer(dt) || await fileFromUrl(urlFromTransfer(dt));
+  if (file) { entry.readFile(file); markTarget(entry); return true; }
+  return false;
+}
 
 function setupDrop(id, key) {
   const zone = $(id);
@@ -117,17 +159,25 @@ function setupDrop(id, key) {
     fr.readAsDataURL(file);
   };
 
+  const entry = { zone, key, readFile };
+  zones.push(entry);
+
   zone.addEventListener("click", (e) => {
     if (e.target === clear) return;
+    markTarget(entry);
     input.click();
   });
+  zone.addEventListener("mouseenter", () => { hoverZone = entry; });
+  zone.addEventListener("mouseleave", () => { if (hoverZone === entry) hoverZone = null; });
   input.addEventListener("change", () => readFile(input.files[0]));
   zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("over"); });
   zone.addEventListener("dragleave", () => zone.classList.remove("over"));
-  zone.addEventListener("drop", (e) => {
+  zone.addEventListener("drop", async (e) => {
     e.preventDefault();
     zone.classList.remove("over");
-    readFile(e.dataTransfer.files[0]);
+    if (!(await readTransfer(e.dataTransfer, entry))) {
+      alert("No se pudo leer esa imagen (el sitio no permite tomarla). Prueba con clic derecho → «Copiar imagen» y pega con Ctrl+V.");
+    }
   });
   clear.addEventListener("click", (e) => {
     e.stopPropagation();
@@ -142,6 +192,21 @@ setupDrop("dropDonor0", "donor0");
 setupDrop("dropDonor1", "donor1");
 setupDrop("dropDonor2", "donor2");
 setupDrop("dropMeasure", "measure");
+
+/* Pegar (Ctrl+V): va a la zona bajo el puntero; si no, a la última usada;
+   si no, a la primera vacía (escena → donantes). */
+document.addEventListener("paste", async (e) => {
+  const t = e.target;
+  if (t && (t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && t.type !== "file") || t.isContentEditable)) return;
+  const entry = hoverZone || lastZone
+    || zones.find((z) => !images[z.key] && z.key !== "measure") || zones[0];
+  const dt = e.clipboardData;
+  if (!dt || !entry) return;
+  e.preventDefault();
+  if (!(await readTransfer(dt, entry))) {
+    alert("El portapapeles no contiene una imagen. En el navegador usa clic derecho → «Copiar imagen».");
+  }
+});
 
 /* ── sliders con valor visible ─────────────────────────────────────────── */
 [["optEyes", "vEyes"], ["optMouth", "vMouth"], ["optCrop", "vCrop"],

@@ -99,7 +99,8 @@
       display:flex; flex-direction:column; align-items:center; justify-content:center;
       gap:6px; cursor:pointer; position:relative; overflow:hidden;
       background:var(--bg-input,#141414); transition:border-color .15s; }
-    .drop:hover, .drop.over { border-color:var(--accent-purple); }
+    .drop:hover, .drop.over, .drop.target { border-color:var(--accent-purple); }
+    .drop.target { border-style:solid; }
     .drop .hint { font-size:12px; color:var(--text-dim); text-align:center; padding:0 10px; }
     .drop .ttl { font-size:12px; font-weight:600; color:var(--text-secondary); }
     .drop img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain;
@@ -192,7 +193,7 @@
           <div class="drop" id="dropScene" style="min-height:240px">
             <button class="clear">✕</button>
             <span class="ttl">Escena (destino)</span>
-            <span class="hint">La foto real: aporta pose, expresión y fondo.<br>Clic o arrastrá una imagen.</span>
+            <span class="hint">La foto real: aporta pose, expresión y fondo.<br>Clic, arrastra o pega (Ctrl+V).</span>
             <input type="file" accept="image/*" hidden>
           </div>
           <label class="fld" style="margin-top:12px">Donante (rostro) — 1 obligatoria, hasta 3 para promediar identidad</label>
@@ -343,7 +344,7 @@
             <div class="drop" id="dropMeasure" style="min-height:120px">
               <button class="clear">✕</button>
               <span class="ttl">Imagen a medir</span>
-              <span class="hint">Clic o arrastrá</span>
+              <span class="hint">Clic, arrastra o Ctrl+V</span>
               <input type="file" accept="image/*" hidden>
             </div>
             <button class="ghost" id="btnMeasure" style="width:100%;margin-top:8px">Medir puntaje</button>
