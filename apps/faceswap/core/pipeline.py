@@ -24,6 +24,7 @@ from . import nsfw
 from . import harmonize
 from . import texture
 from . import age
+from . import cleanup
 
 import numpy as np
 from PIL import Image
@@ -78,6 +79,11 @@ class SwapParams:
     texture_strength: float = 0.0
     # «Edad» (FRAN, ver age.py): años a sumar/restar a la edad estimada. 0 = apagado.
     age_direction: int = 0
+    # Pelo y estorbos (ver cleanup.py). Todo apagado por defecto.
+    clean_donor_hair: bool = False     # borrar el pelo que cae sobre la cara del donante
+    clean_donor_glasses: bool = False  # borrar el armazón de los lentes (experimental)
+    keep_forehead: float = 0.0         # devolver la frente original del receptor (0..1)
+    keep_hair: float = 0.0             # devolver el pelo original del receptor (0..1)
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -218,6 +224,21 @@ async def generate(
     run_id = datetime.datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + \
         __import__("uuid").uuid4().hex[:4]
 
+    clean_info = None
+    originals = list(donor_list[:3])
+    if params.clean_donor_hair or params.clean_donor_glasses:
+        phase("clean")
+        cleaned, clean_info = [], []
+        for d in originals:
+            try:
+                c, info = await asyncio.to_thread(
+                    cleanup.clean_donor, d, params.clean_donor_hair, params.clean_donor_glasses)
+            except cleanup.CleanupError as e:
+                raise PipelineError(f"no se pudo limpiar un donante: {e}")
+            cleaned.append(c)
+            clean_info.append(info)
+        donor_list = cleaned
+
     phase("upload")
     scene_ref = await comfy.upload_image(f"fs_{run_id}_scene.png", scene_bytes)
     donor_refs = []
@@ -266,26 +287,46 @@ async def generate(
         except age.AgeError as e:
             raise PipelineError(f"no se pudo aplicar la «edad»: {e}")
 
+    # Máscaras del receptor (pelo y frente): se calculan siempre que el
+    # segmentador esté disponible, para que los sliders funcionen desde el
+    # historial sin volver a procesar. Si fallan, el swap sigue.
+    rmasks = None
+    if cleanup.available():
+        try:
+            rmasks = await asyncio.to_thread(cleanup.receptor_masks, scene_bytes)
+        except cleanup.CleanupError as e:
+            print(f"[faceswap] máscaras del receptor omitidas: {e}")
+
     phase("save")
     run_dir = HISTORY_DIR / run_id
     run_dir.mkdir(parents=True, exist_ok=True)
     (run_dir / "scene.png").write_bytes(scene_bytes)
-    (run_dir / "donor.png").write_bytes(donor_list[0])
+    (run_dir / "donor.png").write_bytes(originals[0])
+    if clean_info is not None:
+        (run_dir / "donor_clean.png").write_bytes(donor_list[0])
+    if rmasks:
+        (run_dir / "rhair.png").write_bytes(rmasks[0])
+        (run_dir / "rfore.png").write_bytes(rmasks[1])
     (run_dir / "raw.png").write_bytes(result)      # sin armonizar: base para reaplicar
     if swap_only:
         (run_dir / "swap.png").write_bytes(swap_only)  # antes de la «edad»
     if mask:
         (run_dir / "mask.png").write_bytes(mask)
     final = result
-    if params.harmonize_strength > 0 or params.texture_strength > 0:
+    if _post_active(params.harmonize_strength, params.texture_strength,
+                    params.keep_forehead, params.keep_hair):
         phase("harmonize")
         try:
             final = postprocess_bytes(scene_bytes, result, mask, params.harmonize_strength,
-                                      params.harmonize_mode, params.texture_strength)
+                                      params.harmonize_mode, params.texture_strength,
+                                      params.keep_forehead, params.keep_hair,
+                                      rmasks[0] if rmasks else None,
+                                      rmasks[1] if rmasks else None)
         except Exception as e:              # el retoque es un extra: nunca tumba el swap
             final = result
             params.harmonize_strength = 0.0
             params.texture_strength = 0.0
+            params.keep_forehead = params.keep_hair = 0.0
             print(f"[faceswap] post-proceso omitido: {e}")
     (run_dir / "result.png").write_bytes(final)
     if reenact:
@@ -298,6 +339,7 @@ async def generate(
         "nsfw_score": last.get("score"),
         "donor_count": len(donor_refs),
         "age_info": age_info,
+        "clean_info": clean_info,
     }
     (run_dir / "meta.json").write_text(
         json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -308,7 +350,8 @@ async def generate(
 # Historial
 # ═══════════════════════════════════════════════════════════════════════════
 
-IMAGE_KINDS = ("result", "raw", "swap", "mask", "scene", "donor", "reenact")
+IMAGE_KINDS = ("result", "raw", "swap", "mask", "scene", "donor", "donor_clean",
+               "reenact", "rhair", "rfore")
 
 
 def list_history() -> list[dict]:
@@ -348,10 +391,24 @@ def history_image(run_id: str, kind: str = "result") -> Path:
     return p
 
 
+def _post_active(harmonize_strength, texture_strength, keep_forehead, keep_hair) -> bool:
+    return any(v > 0 for v in (harmonize_strength, texture_strength, keep_forehead, keep_hair))
+
+
+def _gray(png: bytes | None, size) -> np.ndarray | None:
+    if not png:
+        return None
+    img = Image.open(io.BytesIO(png)).convert("L").resize(size, Image.BILINEAR)
+    return np.asarray(img, dtype=np.float32) / 255.0
+
+
 def postprocess_bytes(scene_png: bytes, raw_png: bytes, mask_png: bytes | None,
                       harmonize_strength: float, harmonize_mode: str,
-                      texture_strength: float) -> bytes:
-    """Post-proceso CPU sobre el swap crudo: color (armonización) → textura de piel."""
+                      texture_strength: float, keep_forehead: float = 0.0,
+                      keep_hair: float = 0.0, rhair_png: bytes | None = None,
+                      rfore_png: bytes | None = None) -> bytes:
+    """Post-proceso CPU sobre el swap crudo: color → textura de piel → devolver
+    frente/pelo originales del receptor (al final, para que el color no los mueva)."""
     raw_img = Image.open(io.BytesIO(raw_png)).convert("RGB")
     swapped = np.asarray(raw_img)
     scene = Image.open(io.BytesIO(scene_png)).convert("RGB")
@@ -369,13 +426,23 @@ def postprocess_bytes(scene_png: bytes, raw_png: bytes, mask_png: bytes | None,
         out = harmonize.harmonize(scene, out, mask, harmonize_strength, harmonize_mode)
     if texture_strength > 0:
         out = texture.transfer(scene, out, mask, texture_strength)
+    keep = np.zeros(out.shape[:2], np.float32)
+    for amount, png in ((keep_forehead, rfore_png), (keep_hair, rhair_png)):
+        g = _gray(png, raw_img.size) if amount > 0 else None
+        if g is not None:
+            keep = np.maximum(keep, np.clip(amount, 0, 1) * g)
+    if keep.any():
+        w = keep[..., None]
+        out = np.clip(out.astype(np.float32) * (1 - w) + scene.astype(np.float32) * w + 0.5,
+                      0, 255).astype(np.uint8)
     buf = io.BytesIO()
     Image.fromarray(out).save(buf, format="PNG")
     return buf.getvalue()
 
 
 def reharmonize(run_id: str, strength: float, mode: str,
-                texture_strength: float | None = None) -> dict:
+                texture_strength: float | None = None,
+                keep_forehead: float | None = None, keep_hair: float | None = None) -> dict:
     """Reaplica el post-proceso (color + textura) sobre el swap crudo del historial (sin GPU)."""
     d = _run_dir(run_id)
     raw, scene = d / "raw.png", d / "scene.png"
@@ -388,17 +455,27 @@ def reharmonize(run_id: str, strength: float, mode: str,
     if texture_strength is None:
         texture_strength = meta["params"].get("texture_strength", 0.0)
     texture_strength = max(0.0, min(1.0, float(texture_strength)))
+    prm = meta["params"]
+    keep_forehead = max(0.0, min(1.0, float(prm.get("keep_forehead", 0.0)
+                                            if keep_forehead is None else keep_forehead)))
+    keep_hair = max(0.0, min(1.0, float(prm.get("keep_hair", 0.0)
+                                        if keep_hair is None else keep_hair)))
     mask_f = d / "mask.png"
-    if strength > 0 or texture_strength > 0:
+    rh, rf = d / "rhair.png", d / "rfore.png"
+    if _post_active(strength, texture_strength, keep_forehead, keep_hair):
         out = postprocess_bytes(scene.read_bytes(), raw.read_bytes(),
                                 mask_f.read_bytes() if mask_f.exists() else None,
-                                strength, mode, texture_strength)
+                                strength, mode, texture_strength, keep_forehead, keep_hair,
+                                rh.read_bytes() if rh.exists() else None,
+                                rf.read_bytes() if rf.exists() else None)
     else:
         out = raw.read_bytes()
     (d / "result.png").write_bytes(out)
     meta["params"]["harmonize_strength"] = strength
     meta["params"]["harmonize_mode"] = mode
     meta["params"]["texture_strength"] = texture_strength
+    meta["params"]["keep_forehead"] = keep_forehead
+    meta["params"]["keep_hair"] = keep_hair
     (d / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
     return meta
 

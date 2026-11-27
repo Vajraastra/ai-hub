@@ -40,6 +40,16 @@ def providers():
     return [p for p in ("CUDAExecutionProvider", "CPUExecutionProvider") if p in avail]
 
 
+def detect_faces(det, img):
+    """Como ReActor: si no hay caras a 640, reintenta con escalas menores
+    (en primeros planos la cara es demasiado grande para la escala de 640)."""
+    for size in (640, 320, 160):
+        bboxes, kpss = det.detect(img, det_thresh=0.5, input_size=(size, size))
+        if bboxes.shape[0] and kpss is not None:
+            return bboxes, kpss
+    return bboxes, None
+
+
 def warp(img, kps):
     m = cv2.estimateAffinePartial2D(kps, FFHQ_512 * CROP[0], method=cv2.RANSAC,
                                     ransacReprojThreshold=100)[0]
@@ -112,7 +122,7 @@ def main():
             mask = cv2.resize(mk, (img.shape[1], img.shape[0])).astype(np.float32) / 255.0
 
     det = SCRFD(f'{args["buffalo_dir"]}/det_10g.onnx', providers=prov)
-    bboxes, kpss = det.detect(img, det_thresh=0.5, input_size=(640, 640))
+    bboxes, kpss = detect_faces(det, img)
     if bboxes.shape[0] == 0 or kpss is None:
         raise SystemExit("no se detectó ninguna cara en el resultado")
     bbox, kps = pick_face(bboxes, kpss, mask)

@@ -212,7 +212,8 @@ document.addEventListener("paste", async (e) => {
 [["optEyes", "vEyes"], ["optMouth", "vMouth"], ["optCrop", "vCrop"],
  ["optRestoreVis", "vRestoreVis"], ["optMaskBlur", "vMaskBlur"],
  ["optMaskDilation", "vMaskDilation"], ["optMaskSigma", "vMaskSigma"],
- ["optHarmonize", "vHarmonize"], ["optTexture", "vTexture"], ["optAge", "vAge"]].forEach(([sl, lb]) => {
+ ["optHarmonize", "vHarmonize"], ["optTexture", "vTexture"], ["optAge", "vAge"],
+ ["optKeepForehead", "vKeepForehead"], ["optKeepHair", "vKeepHair"]].forEach(([sl, lb]) => {
   $(sl).addEventListener("input", () => { $(lb).textContent = $(sl).value; });
 });
 $("nsfwThreshold").addEventListener("input", () => {
@@ -238,7 +239,7 @@ function setBusy(busy) {
 }
 
 const PHASES = { queued: "en cola", upload: "subiendo fotos",
-                 render: "procesando", age: "ajustando «edad»", harmonize: "retocando color y piel", save: "guardando" };
+                 render: "procesando", age: "ajustando «edad»", clean: "limpiando donantes", harmonize: "retocando color y piel", save: "guardando" };
 
 async function runSwap() {
   const donors = [images.donor0, images.donor1, images.donor2].filter(Boolean);
@@ -267,6 +268,10 @@ async function runSwap() {
     harmonize_strength: parseFloat($("optHarmonize").value),
     texture_strength: parseFloat($("optTexture").value),
     age_direction: parseInt($("optAge").value, 10),
+    clean_donor_hair: $("optCleanHair").checked,
+    clean_donor_glasses: $("optCleanGlasses").checked,
+    keep_forehead: parseFloat($("optKeepForehead").value),
+    keep_hair: parseFloat($("optKeepHair").value),
     harmonize_mode: $("optHarmonizeMode").value,
     nsfw_enabled: $("nsfwEnabled").checked,
     nsfw_threshold: parseFloat($("nsfwThreshold").value),
@@ -355,6 +360,10 @@ function showResult(runId, hasReenact) {
   $("resultEmpty").style.display = "none";
   $("viewTabs").style.display = "";
   $("tabReenact").style.display = hasReenact ? "" : "none";
+  $("tabDonorClean").style.display = "none";
+  api(`/history/${runId}/meta`).then((m) => {
+    if (currentRun === runId && m.clean_info) $("tabDonorClean").style.display = "";
+  }).catch(() => {});
   $("btnReveal").style.display = "";
   selectView("result");
   // marcar la miniatura activa en la tira
@@ -402,7 +411,9 @@ function reharmonize() {
     try {
       await api(`/history/${currentRun}/harmonize`, { method: "POST", body: JSON.stringify({
         strength: parseFloat($("optHarmonize").value), mode: $("optHarmonizeMode").value,
-        texture: parseFloat($("optTexture").value) }) });
+        texture: parseFloat($("optTexture").value),
+        keep_forehead: parseFloat($("optKeepForehead").value),
+        keep_hair: parseFloat($("optKeepHair").value) }) });
       selectView("result");
     } catch (e) { $("phasePill").textContent = "color: " + e.message; }
   }, 250);
@@ -410,6 +421,8 @@ function reharmonize() {
 $("optHarmonize").addEventListener("change", reharmonize);
 $("optHarmonizeMode").addEventListener("change", reharmonize);
 $("optTexture").addEventListener("change", reharmonize);
+$("optKeepForehead").addEventListener("change", reharmonize);
+$("optKeepHair").addEventListener("change", reharmonize);
 $("btnReveal").addEventListener("click", () =>
   api(`/history/${currentRun}/reveal`, { method: "POST" }).catch((e) => alert(e.message)));
 

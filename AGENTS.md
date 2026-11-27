@@ -8,8 +8,8 @@ instalaciones de administrador): si el cliente no puede reproducirlo, no entra a
 ## Arrancar y detener
 
 ```bash
-hub-webui/.venv/Scripts/python.exe app.py     # hub → :9753
-apps/comfyui/venv/Scripts/python.exe main.py  # backend de generación → :8188
+cd hub-webui && .venv/Scripts/python.exe app.py                      # hub → :9753
+cd apps/comfyui && ../../runtimes/py312-torch/Scripts/python.exe main.py  # ComfyUI → :8188
 ```
 
 - El objeto FastAPI se llama **`api`**, no `app` — lanzar con `uvicorn hub-webui.app:app` falla.
@@ -17,7 +17,12 @@ apps/comfyui/venv/Scripts/python.exe main.py  # backend de generación → :8188
   desarrollo se arranca a mano como arriba.
 - **El hub cachea los módulos Python en memoria al arrancar**: editar un `.py` en disco no aplica
   hasta reiniciar el proceso. Antes de dudar de un fix, reiniciar.
-- Apagar todo proceso que se haya arrancado antes de cerrar la sesión.
+- ComfyUI ya no tiene `apps/comfyui/venv`: corre en el runtime compartido `runtimes/py312-torch`
+  (lo declara `hub/config/app_registry.json`). Código que necesite ese Python lo resuelve, no lo
+  fija a mano (ver `apps/faceswap/core/comfy_runtime.py`).
+- Apagar todo proceso que se haya arrancado antes de cerrar la sesión. El lanzador del venv deja un
+  intérprete hijo con el puerto abierto: cerrar con `taskkill /PID <padre> /T /F` y comprobar que
+  :8188 y :9753 quedaron libres.
 
 ## Estructura
 

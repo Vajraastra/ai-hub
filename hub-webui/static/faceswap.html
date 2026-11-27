@@ -232,6 +232,7 @@
             <button class="ghost" data-kind="raw" id="tabRaw">Sin armonizar</button>
             <button class="ghost" data-kind="scene">Receptor</button>
             <button class="ghost" data-kind="donor">Donante</button>
+            <button class="ghost" data-kind="donor_clean" id="tabDonorClean">Donante limpio</button>
             <button class="ghost" data-kind="reenact" id="tabReenact">Donante reanimado</button>
           </div>
           <img id="resultImg" style="display:none">
@@ -279,6 +280,28 @@
           </select>
           <p class="dim" style="margin:2px 0 8px">Acerca el tono de la cara nueva al de la cara original de la foto (cuello, luz, temperatura). 0 = apagado. Si ya hay un resultado, al mover el control se reaplica al instante, sin volver a procesar.</p>
 
+          </div>
+        </details>
+        <details class="sect" open>
+          <summary>Pelo y estorbos <span class="hintsum">flequillo · lentes</span></summary>
+          <div class="sect-body">
+          <p class="dim" style="margin:2px 0 8px">Para fotos con flequillo, mechones o lentes. Todo viene apagado; actívalo si el resultado trae manchas de pelo o sombras que no están en el receptor.</p>
+
+          <label class="fld">Donantes</label>
+          <label class="chk"><input type="checkbox" id="optCleanHair">
+            Limpiar el pelo que cae sobre la cara</label>
+          <p class="dim" style="margin:2px 0 8px">La identidad del donante también «recuerda» su flequillo, y el swap lo dibuja como una mancha de pelo borroso en la frente o un mechón que sale de la nada. Esto borra ese pelo de las fotos de los donantes antes de extraer la identidad (sin inventar rasgos). Revisa la pestaña «Donante limpio» del resultado.</p>
+          <label class="chk"><input type="checkbox" id="optCleanGlasses">
+            Quitar el armazón de los lentes <i>(experimental)</i></label>
+          <p class="dim" style="margin:2px 0 8px">Borra el armazón (no el cristal) para reducir la sombra que los lentes dejan en el puente de la nariz. Con armazones muy delgados el resultado es parcial.</p>
+
+          <label class="fld">Receptor</label>
+          <label class="fld">Conservar la frente original</label>
+          <div class="slider-row"><input type="range" id="optKeepForehead" min="0" max="1" step="0.05" value="0"><span class="v" id="vKeepForehead">0</span></div>
+          <p class="dim" style="margin:2px 0 8px">Devuelve la frente del receptor por encima de las cejas, con fundido. Es donde el swap suele inventar manchas de pelo, y casi no aporta al parecido. La solución más directa contra la mancha en la frente. Se reaplica al instante.</p>
+          <label class="fld">Conservar el pelo original</label>
+          <div class="slider-row"><input type="range" id="optKeepHair" min="0" max="1" step="0.05" value="0"><span class="v" id="vKeepHair">0</span></div>
+          <p class="dim" style="margin:2px 0 0">Devuelve nítidos los mechones del receptor que cruzan la cara, en lugar de la versión borrosa que redibuja el swap. Se reaplica al instante.</p>
           </div>
         </details>
         <details class="sect" open>
